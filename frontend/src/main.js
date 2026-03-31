@@ -11,13 +11,21 @@ const DEFAULT_PALETTE = [
 ];
 
 const state = {
-  pixels: new Uint8ClampedArray(WIDTH * HEIGHT * 4),
   projectName: "Untitled",
+  frames: [],
+  activeFrameIndex: 0,
+  pixels: new Uint8ClampedArray(WIDTH * HEIGHT * 4),
   tool: "pen",
   brushSize: 1,
   colorHex: "#d06458",
   color: hexToRgba("#d06458"),
   showGrid: true,
+  onionSkin: true,
+  isPlaying: false,
+  fps: 12,
+  playbackTimer: null,
+  selection: null,
+  moveState: null,
   drawing: false,
   dragStart: null,
   lastPoint: null,
@@ -39,6 +47,7 @@ const hiddenCtx = hiddenCanvas.getContext("2d");
 
 const toolButtons = [...document.querySelectorAll(".toolbtn")];
 const brushButtons = [...document.querySelectorAll(".brushbtn")];
+
 const newBtn = document.getElementById("newBtn");
 const openBtn = document.getElementById("openBtn");
 const saveBtn = document.getElementById("saveBtn");
@@ -46,18 +55,34 @@ const gridBtn = document.getElementById("gridBtn");
 const clearBtn = document.getElementById("clearBtn");
 const undoBtn = document.getElementById("undoBtn");
 const redoBtn = document.getElementById("redoBtn");
-const exportBtn = document.getElementById("exportBtn");
+const exportPngBtn = document.getElementById("exportPngBtn");
+const exportGifBtn = document.getElementById("exportGifBtn");
+
+const addFrameBtn = document.getElementById("addFrameBtn");
+const dupFrameBtn = document.getElementById("dupFrameBtn");
+const delFrameBtn = document.getElementById("delFrameBtn");
+const prevFrameBtn = document.getElementById("prevFrameBtn");
+const nextFrameBtn = document.getElementById("nextFrameBtn");
+const playBtn = document.getElementById("playBtn");
+const onionBtn = document.getElementById("onionBtn");
+const fpsInput = document.getElementById("fpsInput");
+const frameStrip = document.getElementById("frameStrip");
+
 const customColor = document.getElementById("customColor");
 const currentColorBtn = document.getElementById("currentColorBtn");
 const hexLabel = document.getElementById("hexLabel");
 const statusLeft = document.getElementById("statusLeft");
+const statusMid = document.getElementById("statusMid");
 const paletteEl = document.getElementById("palette");
 
 let pixelSize = 16;
+state.frames = [newFrame("frame-1", "Frame 1", state.fps)];
 
 setupPalette();
 bindUi();
+loadFrame(0);
 resizeCanvas();
+renderFrameStrip();
 render();
 
 window.addEventListener("resize", resizeCanvas);
@@ -93,19 +118,47 @@ function bindUi() {
     pushHistory();
     state.pixels.fill(0);
     state.future.length = 0;
+    persistActiveFrame();
+    renderFrameStrip();
     render();
   });
 
   undoBtn.addEventListener("click", undo);
   redoBtn.addEventListener("click", redo);
+  exportPngBtn.addEventListener("click", exportPng);
+  exportGifBtn.addEventListener("click", exportGif);
 
-  exportBtn.addEventListener("click", () => {
-    exportPng();
+  addFrameBtn.addEventListener("click", addFrame);
+  dupFrameBtn.addEventListener("click", duplicateFrame);
+  delFrameBtn.addEventListener("click", deleteFrame);
+  prevFrameBtn.addEventListener("click", () => {
+    stopPlayback();
+    loadFrame(state.activeFrameIndex - 1);
+  });
+  nextFrameBtn.addEventListener("click", () => {
+    stopPlayback();
+    loadFrame(state.activeFrameIndex + 1);
+  });
+  playBtn.addEventListener("click", togglePlayback);
+  onionBtn.addEventListener("click", () => {
+    state.onionSkin = !state.onionSkin;
+    onionBtn.classList.toggle("is-active", state.onionSkin);
+    render();
   });
 
-  customColor.addEventListener("input", (event) => {
-    setColor(event.target.value);
+  fpsInput.addEventListener("input", () => {
+    state.fps = Math.max(1, Math.min(60, Number(fpsInput.value) || 12));
+    fpsInput.value = String(state.fps);
+    state.frames.forEach((frame) => {
+      frame.duration = Math.round(1000 / state.fps);
+    });
+    if (state.isPlaying) {
+      stopPlayback();
+      startPlayback();
+    }
   });
+
+  customColor.addEventListener("input", (event) => setColor(event.target.value));
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
@@ -125,6 +178,11 @@ function bindUi() {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") {
       event.preventDefault();
       redo();
+    }
+
+    if (event.code === "Space") {
+      event.preventDefault();
+      togglePlayback();
     }
   });
 }
@@ -151,6 +209,10 @@ function setColor(hex) {
 }
 
 function onPointerDown(event) {
+  if (state.isPlaying) {
+    return;
+  }
+
   const point = getPixelFromEvent(event);
   if (!point) {
     return;
@@ -160,7 +222,41 @@ function onPointerDown(event) {
     pushHistory();
     floodFill(state.pixels, point.x, point.y, state.color);
     state.future.length = 0;
+    persistActiveFrame();
+    renderFrameStrip();
     render();
+    return;
+  }
+
+  if (state.tool === "eyedropper") {
+    const color = getPixel(state.pixels, point.x, point.y);
+    if (color[3] > 0) {
+      const hex = rgbaToHex(color[0], color[1], color[2]);
+      setColor(hex);
+    }
+    return;
+  }
+
+  if (state.tool === "select") {
+    state.drawing = true;
+    state.dragStart = point;
+    state.selection = { x1: point.x, y1: point.y, x2: point.x, y2: point.y };
+    render();
+    return;
+  }
+
+  if (state.tool === "move") {
+    if (!state.selection || !pointInRect(point, normalizeRect(state.selection))) {
+      return;
+    }
+    pushHistory();
+    state.future.length = 0;
+    state.drawing = true;
+    state.moveState = {
+      anchor: point,
+      source: state.pixels.slice(),
+      rect: normalizeRect(state.selection)
+    };
     return;
   }
 
@@ -176,6 +272,8 @@ function onPointerDown(event) {
     drawBrush(state.pixels, point.x, point.y, color, state.brushSize);
   }
 
+  persistActiveFrame();
+  renderFrameStrip();
   render();
 }
 
@@ -191,6 +289,29 @@ function onPointerMove(event) {
   updateStatus();
 
   if (!state.drawing) {
+    return;
+  }
+
+  if (state.tool === "select" && state.selection) {
+    state.selection.x2 = point.x;
+    state.selection.y2 = point.y;
+    render();
+    return;
+  }
+
+  if (state.tool === "move" && state.moveState) {
+    const dx = point.x - state.moveState.anchor.x;
+    const dy = point.y - state.moveState.anchor.y;
+    state.pixels = moveSelectionPixels(state.moveState.source, state.moveState.rect, dx, dy);
+    state.selection = {
+      x1: state.moveState.rect.x + dx,
+      y1: state.moveState.rect.y + dy,
+      x2: state.moveState.rect.x + state.moveState.rect.w - 1 + dx,
+      y2: state.moveState.rect.y + state.moveState.rect.h - 1 + dy
+    };
+    persistActiveFrame();
+    renderFrameStrip();
+    render();
     return;
   }
 
@@ -221,6 +342,8 @@ function onPointerMove(event) {
     }
   }
 
+  persistActiveFrame();
+  renderFrameStrip();
   render();
 }
 
@@ -228,10 +351,26 @@ function onPointerUp() {
   if (!state.drawing) {
     return;
   }
+  if (state.tool === "select" && state.selection) {
+    const rect = normalizeRect(state.selection);
+    if (rect.w <= 0 || rect.h <= 0) {
+      state.selection = null;
+    } else {
+      state.selection = {
+        x1: rect.x,
+        y1: rect.y,
+        x2: rect.x + rect.w - 1,
+        y2: rect.y + rect.h - 1
+      };
+    }
+  }
   state.drawing = false;
   state.dragStart = null;
   state.lastPoint = null;
   state.snapshot = null;
+  state.moveState = null;
+  persistActiveFrame();
+  renderFrameStrip();
   render();
 }
 
@@ -246,12 +385,14 @@ function onPointerLeave() {
 function updateStatus() {
   const x = state.hover.x ?? "--";
   const y = state.hover.y ?? "--";
+  const frameText = `F${state.activeFrameIndex + 1}/${state.frames.length}`;
   statusLeft.textContent = `X:${x} Y:${y} | ${state.tool.toUpperCase()} | ${state.colorHex}`;
+  statusMid.textContent = `${frameText} | ${WIDTH}x${HEIGHT} PX`;
 }
 
 function pushHistory() {
   state.history.push(state.pixels.slice());
-  if (state.history.length > 80) {
+  if (state.history.length > 100) {
     state.history.shift();
   }
 }
@@ -262,6 +403,8 @@ function undo() {
   }
   state.future.push(state.pixels.slice());
   state.pixels = state.history.pop();
+  persistActiveFrame();
+  renderFrameStrip();
   render();
 }
 
@@ -271,7 +414,141 @@ function redo() {
   }
   state.history.push(state.pixels.slice());
   state.pixels = state.future.pop();
+  persistActiveFrame();
+  renderFrameStrip();
   render();
+}
+
+function addFrame() {
+  stopPlayback();
+  persistActiveFrame();
+
+  const newIndex = state.activeFrameIndex + 1;
+  const frame = newFrame(`frame-${Date.now()}`, `Frame ${state.frames.length + 1}`);
+  state.frames.splice(newIndex, 0, frame);
+  loadFrame(newIndex);
+  renderFrameStrip();
+}
+
+function duplicateFrame() {
+  stopPlayback();
+  persistActiveFrame();
+
+  const current = state.frames[state.activeFrameIndex];
+  const dup = {
+    id: `frame-${Date.now()}`,
+    label: `Frame ${state.frames.length + 1}`,
+    duration: current.duration,
+    pixels: current.pixels.slice()
+  };
+  const newIndex = state.activeFrameIndex + 1;
+  state.frames.splice(newIndex, 0, dup);
+  loadFrame(newIndex);
+  renderFrameStrip();
+}
+
+function deleteFrame() {
+  stopPlayback();
+  if (state.frames.length <= 1) {
+    return;
+  }
+
+  state.frames.splice(state.activeFrameIndex, 1);
+  const target = Math.max(0, state.activeFrameIndex - 1);
+  loadFrame(target);
+  renderFrameStrip();
+}
+
+function renderFrameStrip() {
+  frameStrip.innerHTML = "";
+
+  state.frames.forEach((frame, index) => {
+    const card = document.createElement("button");
+    card.className = "frame-card";
+    if (index === state.activeFrameIndex) {
+      card.classList.add("is-active");
+    }
+
+    const thumb = document.createElement("canvas");
+    thumb.className = "frame-thumb";
+    thumb.width = WIDTH;
+    thumb.height = HEIGHT;
+    renderThumb(frame.pixels, thumb);
+
+    const label = document.createElement("div");
+    label.className = "frame-label";
+    label.textContent = `F${index + 1}`;
+
+    card.appendChild(thumb);
+    card.appendChild(label);
+    card.addEventListener("click", () => loadFrame(index));
+    frameStrip.appendChild(card);
+  });
+
+  updateStatus();
+}
+
+function loadFrame(index) {
+  if (index < 0 || index >= state.frames.length) {
+    return;
+  }
+  persistActiveFrame();
+  state.activeFrameIndex = index;
+  state.pixels = state.frames[index].pixels.slice();
+  state.selection = null;
+  state.history.length = 0;
+  state.future.length = 0;
+  renderFrameStrip();
+  render();
+}
+
+function persistActiveFrame() {
+  const current = state.frames[state.activeFrameIndex];
+  if (!current) {
+    return;
+  }
+  current.pixels = state.pixels.slice();
+  current.duration = Math.round(1000 / state.fps);
+}
+
+function togglePlayback() {
+  if (state.isPlaying) {
+    stopPlayback();
+  } else {
+    startPlayback();
+  }
+}
+
+function startPlayback() {
+  if (state.isPlaying) {
+    return;
+  }
+  persistActiveFrame();
+  state.isPlaying = true;
+  playBtn.textContent = "STOP";
+  playBtn.classList.add("is-active");
+
+  const interval = Math.max(40, Math.round(1000 / state.fps));
+  state.playbackTimer = window.setInterval(() => {
+    const next = (state.activeFrameIndex + 1) % state.frames.length;
+    state.activeFrameIndex = next;
+    state.pixels = state.frames[next].pixels.slice();
+    renderFrameStrip();
+    render();
+  }, interval);
+}
+
+function stopPlayback() {
+  if (!state.isPlaying) {
+    return;
+  }
+  state.isPlaying = false;
+  playBtn.textContent = "PLAY";
+  playBtn.classList.remove("is-active");
+  if (state.playbackTimer) {
+    window.clearInterval(state.playbackTimer);
+    state.playbackTimer = null;
+  }
 }
 
 function resizeCanvas() {
@@ -285,15 +562,46 @@ function resizeCanvas() {
 }
 
 function render() {
-  const image = new ImageData(state.pixels, WIDTH, HEIGHT);
-  hiddenCtx.putImageData(image, 0, 0);
-
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
+
+  if (state.onionSkin && state.frames.length > 1 && !state.isPlaying) {
+    const prev = state.frames[state.activeFrameIndex - 1];
+    const next = state.frames[state.activeFrameIndex + 1];
+    if (prev) {
+      drawLayer(prev.pixels, 0.16);
+    }
+    if (next) {
+      drawLayer(next.pixels, 0.16);
+    }
+  }
+
+  const image = new ImageData(state.pixels, WIDTH, HEIGHT);
+  hiddenCtx.putImageData(image, 0, 0);
   ctx.drawImage(hiddenCanvas, 0, 0, canvas.width, canvas.height);
 
   if (state.showGrid && pixelSize >= 8) {
     drawGrid();
+  }
+
+  drawSelectionOverlay();
+}
+
+function drawLayer(pixels, alpha) {
+  for (let y = 0; y < HEIGHT; y += 1) {
+    for (let x = 0; x < WIDTH; x += 1) {
+      const offset = (y * WIDTH + x) * 4;
+      const a = pixels[offset + 3];
+      if (a === 0) {
+        continue;
+      }
+      const r = pixels[offset];
+      const g = pixels[offset + 1];
+      const b = pixels[offset + 2];
+      const opacity = (a / 255) * alpha;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${opacity})`;
+      ctx.fillRect(x * pixelSize, y * pixelSize, pixelSize, pixelSize);
+    }
   }
 }
 
@@ -321,7 +629,25 @@ function drawGrid() {
   ctx.restore();
 }
 
+function drawSelectionOverlay() {
+  if (!state.selection) {
+    return;
+  }
+  const rect = normalizeRect(state.selection);
+  if (rect.w <= 0 || rect.h <= 0) {
+    return;
+  }
+
+  ctx.save();
+  ctx.setLineDash([4, 2]);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.strokeRect(rect.x * pixelSize + 0.5, rect.y * pixelSize + 0.5, rect.w * pixelSize, rect.h * pixelSize);
+  ctx.restore();
+}
+
 async function exportPng() {
+  persistActiveFrame();
   try {
     const path = await Call.ByName("main.SPMService.ExportPNGDialog", Array.from(state.pixels), WIDTH, HEIGHT);
     if (path) {
@@ -331,7 +657,6 @@ async function exportPng() {
     console.warn("backend export unavailable, fallback to browser download", error);
   }
 
-  // Browser fallback for non-Wails environments.
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = WIDTH;
   exportCanvas.height = HEIGHT;
@@ -344,11 +669,31 @@ async function exportPng() {
   link.click();
 }
 
+async function exportGif() {
+  persistActiveFrame();
+  const payload = state.frames.map((frame) => ({
+    label: frame.label,
+    duration: frame.duration,
+    pixels: Array.from(frame.pixels)
+  }));
+
+  try {
+    await Call.ByName("main.SPMService.ExportGIFDialog", payload, WIDTH, HEIGHT, state.fps);
+  } catch (error) {
+    console.error("export gif failed", error);
+  }
+}
+
 async function newProject() {
-  state.pixels.fill(0);
+  stopPlayback();
+  state.frames = [newFrame("frame-1", "Frame 1", state.fps)];
+  state.activeFrameIndex = 0;
+  state.pixels = state.frames[0].pixels.slice();
+  state.selection = null;
   state.history.length = 0;
   state.future.length = 0;
   state.projectName = "Untitled";
+  renderFrameStrip();
   render();
 
   try {
@@ -362,6 +707,7 @@ async function newProject() {
 }
 
 async function saveProject() {
+  persistActiveFrame();
   try {
     const payload = buildProjectPayload();
     await Call.ByName("main.SPMService.SaveProjectDialog", payload);
@@ -371,21 +717,40 @@ async function saveProject() {
 }
 
 async function openProject() {
+  stopPlayback();
   try {
     const project = await Call.ByName("main.SPMService.OpenProjectDialog");
     if (!project || !project.frames || project.frames.length === 0) {
       return;
     }
-    const firstFrame = project.frames[0];
-    const decoded = decodeBase64ToBytes(firstFrame.pixels);
-    if (decoded.length !== WIDTH * HEIGHT * 4) {
+
+    const importedFrames = [];
+    for (let i = 0; i < project.frames.length; i += 1) {
+      const item = project.frames[i];
+      const decoded = decodeBase64ToBytes(item.pixels);
+      if (decoded.length !== WIDTH * HEIGHT * 4) {
+        continue;
+      }
+      importedFrames.push({
+        id: item.id || `frame-${Date.now()}-${i}`,
+        label: item.label || `Frame ${i + 1}`,
+        duration: item.duration || Math.round(1000 / state.fps),
+        pixels: decoded
+      });
+    }
+
+    if (importedFrames.length === 0) {
       return;
     }
 
     state.projectName = project.name || "Untitled";
-    state.pixels = decoded;
+    state.frames = importedFrames;
+    state.activeFrameIndex = 0;
+    state.pixels = state.frames[0].pixels.slice();
+    state.selection = null;
     state.history.length = 0;
     state.future.length = 0;
+    renderFrameStrip();
     render();
   } catch (error) {
     console.error("open project failed", error);
@@ -438,8 +803,6 @@ function drawLinePixels(buffer, x0, y0, x1, y1, drawPoint) {
       sy += stepY;
     }
   }
-
-  return buffer;
 }
 
 function drawRectOutline(buffer, x0, y0, x1, y1, color, size) {
@@ -562,8 +925,74 @@ function hexToRgba(hex) {
   return [r, g, b, 255];
 }
 
+function rgbaToHex(r, g, b) {
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function toHex(v) {
+  return v.toString(16).padStart(2, "0").toUpperCase();
+}
+
+function normalizeRect(selection) {
+  const x = Math.min(selection.x1, selection.x2);
+  const y = Math.min(selection.y1, selection.y2);
+  const x2 = Math.max(selection.x1, selection.x2);
+  const y2 = Math.max(selection.y1, selection.y2);
+  return { x, y, w: x2 - x + 1, h: y2 - y + 1 };
+}
+
+function pointInRect(point, rect) {
+  return point.x >= rect.x && point.x < rect.x + rect.w && point.y >= rect.y && point.y < rect.y + rect.h;
+}
+
+function moveSelectionPixels(sourcePixels, rect, dx, dy) {
+  const out = sourcePixels.slice();
+
+  for (let y = 0; y < rect.h; y += 1) {
+    for (let x = 0; x < rect.w; x += 1) {
+      const sx = rect.x + x;
+      const sy = rect.y + y;
+      if (!inBounds(sx, sy)) {
+        continue;
+      }
+      const off = index(sx, sy);
+      out[off] = 0;
+      out[off + 1] = 0;
+      out[off + 2] = 0;
+      out[off + 3] = 0;
+    }
+  }
+
+  for (let y = 0; y < rect.h; y += 1) {
+    for (let x = 0; x < rect.w; x += 1) {
+      const sx = rect.x + x;
+      const sy = rect.y + y;
+      const tx = sx + dx;
+      const ty = sy + dy;
+      if (!inBounds(sx, sy) || !inBounds(tx, ty)) {
+        continue;
+      }
+      const srcOff = index(sx, sy);
+      const dstOff = index(tx, ty);
+      out[dstOff] = sourcePixels[srcOff];
+      out[dstOff + 1] = sourcePixels[srcOff + 1];
+      out[dstOff + 2] = sourcePixels[srcOff + 2];
+      out[dstOff + 3] = sourcePixels[srcOff + 3];
+    }
+  }
+
+  return out;
+}
+
 function buildProjectPayload() {
   const now = new Date().toISOString();
+  const frames = state.frames.map((frame, index) => ({
+    id: frame.id,
+    label: frame.label || `Frame ${index + 1}`,
+    duration: frame.duration,
+    pixels: bytesToBase64(frame.pixels)
+  }));
+
   return {
     version: "1.0",
     name: state.projectName || "Untitled",
@@ -573,14 +1002,7 @@ function buildProjectPayload() {
       name: "default",
       colors: DEFAULT_PALETTE.map((color) => color.toUpperCase())
     },
-    frames: [
-      {
-        id: "frame-1",
-        label: "Frame 1",
-        duration: 83,
-        pixels: bytesToBase64(state.pixels)
-      }
-    ],
+    frames,
     createdAt: now,
     updatedAt: now
   };
@@ -603,4 +1025,24 @@ function decodeBase64ToBytes(input) {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
+}
+
+function newFrame(id, label, fps = 12) {
+  return {
+    id,
+    label,
+    duration: Math.round(1000 / fps),
+    pixels: new Uint8ClampedArray(WIDTH * HEIGHT * 4)
+  };
+}
+
+function renderThumb(pixels, thumbCanvas) {
+  const tctx = thumbCanvas.getContext("2d");
+  tctx.imageSmoothingEnabled = false;
+  const temp = document.createElement("canvas");
+  temp.width = WIDTH;
+  temp.height = HEIGHT;
+  temp.getContext("2d").putImageData(new ImageData(pixels, WIDTH, HEIGHT), 0, 0);
+  tctx.clearRect(0, 0, thumbCanvas.width, thumbCanvas.height);
+  tctx.drawImage(temp, 0, 0, thumbCanvas.width, thumbCanvas.height);
 }
