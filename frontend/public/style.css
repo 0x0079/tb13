@@ -152,7 +152,7 @@ button {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: 24px 1fr auto;
+  grid-template-rows: 24px auto 1fr auto;
   padding: 12px;
   gap: 8px;
 }
@@ -165,6 +165,38 @@ button {
   letter-spacing: 0.15em;
   font-size: 10px;
   padding: 0 4px;
+}
+
+.size-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.size-label {
+  color: #58606d;
+  letter-spacing: 0.15em;
+  font-size: 10px;
+}
+
+.sizebtn {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid #4a4f5b;
+  background: linear-gradient(180deg, #343844 0%, #2b2f3a 100%);
+  color: var(--text);
+  letter-spacing: 0.04em;
+  font-size: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: 160ms ease;
+  font-family: inherit;
+}
+
+.sizebtn:hover {
+  border-color: #606778;
+  color: #e3e9f1;
 }
 
 .canvas-stage {

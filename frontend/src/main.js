@@ -1,7 +1,7 @@
 import { Call } from "@wailsio/runtime";
 
-const WIDTH = 32;
-const HEIGHT = 32;
+let WIDTH = 32;
+let HEIGHT = 32;
 
 const DEFAULT_PALETTE = [
   "#f7f2ef", "#ecd9d4", "#d06458",
@@ -47,6 +47,7 @@ const hiddenCtx = hiddenCanvas.getContext("2d");
 
 const toolButtons = [...document.querySelectorAll(".toolbtn")];
 const brushButtons = [...document.querySelectorAll(".brushbtn")];
+const sizeButtons = [...document.querySelectorAll(".sizebtn")];
 
 const newBtn = document.getElementById("newBtn");
 const openBtn = document.getElementById("openBtn");
@@ -105,6 +106,15 @@ function bindUi() {
       state.brushSize = Number(btn.dataset.size);
       brushButtons.forEach((item) => item.classList.toggle("is-active", item === btn));
       updateStatus();
+    });
+  });
+
+  sizeButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const w = Number(btn.dataset.w);
+      const h = Number(btn.dataset.h);
+      sizeButtons.forEach((item) => item.classList.toggle("is-active", item === btn));
+      resizeTo(w, h);
     });
   });
 
@@ -684,8 +694,38 @@ async function exportGif() {
   }
 }
 
-async function newProject() {
+function resizeTo(newWidth, newHeight) {
+  if (newWidth === WIDTH && newHeight === HEIGHT) {
+    return;
+  }
+  WIDTH = newWidth;
+  HEIGHT = newHeight;
+  hiddenCanvas.width = WIDTH;
+  hiddenCanvas.height = HEIGHT;
+  state.frames = [newFrame("frame-1", "Frame 1", state.fps)];
+  state.activeFrameIndex = 0;
+  state.pixels = state.frames[0].pixels.slice();
+  state.selection = null;
+  state.history.length = 0;
+  state.future.length = 0;
+  resizeCanvas();
+  renderFrameStrip();
+  render();
+  updateCanvasInfo();
+}
+
+function updateCanvasInfo() {
+  const header = document.querySelector(".canvas-header span");
+  if (header) {
+    header.textContent = `LCD ${WIDTH}*${HEIGHT} ACTIVE MATRIX`;
+  }
+}
+
+async function newProject(width, height) {
   stopPlayback();
+  if (width && height) {
+    resizeTo(width, height);
+  }
   state.frames = [newFrame("frame-1", "Frame 1", state.fps)];
   state.activeFrameIndex = 0;
   state.pixels = state.frames[0].pixels.slice();
@@ -693,8 +733,10 @@ async function newProject() {
   state.history.length = 0;
   state.future.length = 0;
   state.projectName = "Untitled";
+  resizeCanvas();
   renderFrameStrip();
   render();
+  updateCanvasInfo();
 
   try {
     const result = await Call.ByName("main.SPMService.NewProject", WIDTH, HEIGHT);
@@ -724,11 +766,14 @@ async function openProject() {
       return;
     }
 
+    const projWidth = project.canvasWidth || 32;
+    const projHeight = project.canvasHeight || 32;
+
     const importedFrames = [];
     for (let i = 0; i < project.frames.length; i += 1) {
       const item = project.frames[i];
       const decoded = decodeBase64ToBytes(item.pixels);
-      if (decoded.length !== WIDTH * HEIGHT * 4) {
+      if (decoded.length !== projWidth * projHeight * 4) {
         continue;
       }
       importedFrames.push({
@@ -743,6 +788,11 @@ async function openProject() {
       return;
     }
 
+    WIDTH = projWidth;
+    HEIGHT = projHeight;
+    hiddenCanvas.width = WIDTH;
+    hiddenCanvas.height = HEIGHT;
+
     state.projectName = project.name || "Untitled";
     state.frames = importedFrames;
     state.activeFrameIndex = 0;
@@ -750,8 +800,15 @@ async function openProject() {
     state.selection = null;
     state.history.length = 0;
     state.future.length = 0;
+
+    sizeButtons.forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.dataset.w) === WIDTH && Number(btn.dataset.h) === HEIGHT);
+    });
+
+    resizeCanvas();
     renderFrameStrip();
     render();
+    updateCanvasInfo();
   } catch (error) {
     console.error("open project failed", error);
   }
