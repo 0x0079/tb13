@@ -52,7 +52,7 @@ body {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 8px 12px;
+  padding: 8px 12px 8px 16px;
   border-bottom: 1px solid #373b46;
   background: linear-gradient(180deg, #2e323d 0%, #242833 100%);
 }
