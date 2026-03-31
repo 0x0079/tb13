@@ -1,35 +1,78 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8"/>
-    <link rel="icon" type="image/svg+xml" href="/wails.png"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <link rel="stylesheet" href="/style.css"/>
-    <title>Wails App</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/wails.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <title>SPM3000</title>
 </head>
 <body>
-<div class="container">
-    <div>
-        <a data-wml-openURL="https://wails.io">
-            <img src="/wails.png" class="logo" alt="Wails logo"/>
-        </a>
-        <a data-wml-openURL="https://developer.mozilla.org/en-US/docs/Web/JavaScript">
-            <img src="/javascript.svg" class="logo vanilla" alt="JavaScript logo"/>
-        </a>
-    </div>
-    <h1>Wails + Javascript</h1>
-    <div class="card">
-        <div aria-label="result" class="result" id="result">Please enter your name below 👇</div>
-        <div class="input-box" id="input">
-            <input aria-label="input" class="input" id="name" type="text" autocomplete="off"/>
-            <button aria-label="greet-btn" class="btn" onclick="doGreet()">Greet</button>
+  <div id="app" class="spm-app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="newBtn" class="topbtn">NEW</button>
+        <button id="openBtn" class="topbtn">OPEN</button>
+        <button id="saveBtn" class="topbtn">SAVE</button>
+        <button id="undoBtn" class="topbtn">UNDO</button>
+        <button id="redoBtn" class="topbtn">REDO</button>
+        <button id="gridBtn" class="topbtn is-active">GRID</button>
+        <button id="clearBtn" class="topbtn">CLEAR</button>
+      </div>
+      <div class="topbar-title">SPM3000</div>
+      <div class="topbar-right">
+        <button id="exportBtn" class="topbtn">EXPORT PNG</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="panel panel-tools">
+        <div class="panel-title">TOOLS</div>
+        <div class="tool-list">
+          <button class="toolbtn is-active" data-tool="pen">PEN</button>
+          <button class="toolbtn" data-tool="erase">ERASE</button>
+          <button class="toolbtn" data-tool="fill">FILL</button>
+          <button class="toolbtn" data-tool="line">LINE</button>
+          <button class="toolbtn" data-tool="rect">RECT</button>
+          <button class="toolbtn" data-tool="circ">CIRC</button>
         </div>
-    </div>
-    <div class="footer">
-        <div><p>Click on the Wails logo to learn more</p></div>
-        <div><p id="time">Listening for Time event...</p></div>
-    </div>
-</div>
-<script type="module" src="/src/main.js"></script>
+      </aside>
+
+      <section class="canvas-wrap">
+        <div class="canvas-header">
+          <span>LCD 32*32 ACTIVE MATRIX</span>
+          <span>TFT-IPS</span>
+        </div>
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="pixelCanvas" width="32" height="32" aria-label="Pixel Canvas"></canvas>
+        </div>
+      </section>
+
+      <aside class="panel panel-side">
+        <div class="panel-title">COLOR</div>
+        <button id="currentColorBtn" class="color-preview" aria-label="Current Color"></button>
+        <div id="hexLabel" class="hex-value">#D06458</div>
+
+        <div class="panel-title section-gap">PALETTE</div>
+        <div id="palette" class="palette-grid"></div>
+        <input id="customColor" class="custom-color" type="color" value="#d06458" aria-label="Custom Color" />
+
+        <div class="panel-title section-gap">BRUSH</div>
+        <div class="brush-row" id="brushRow">
+          <button class="brushbtn is-active" data-size="1">1</button>
+          <button class="brushbtn" data-size="2">2</button>
+          <button class="brushbtn" data-size="3">3</button>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <div id="statusLeft">X:-- Y:-- | PEN | #D06458</div>
+      <div>32x32 PX</div>
+      <div>SPM3000 v1.0</div>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>
