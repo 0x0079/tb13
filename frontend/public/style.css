@@ -41,7 +41,7 @@ body {
   height: min(900px, 100vh);
   margin: 0 auto;
   display: grid;
-  grid-template-rows: 56px 1fr 34px;
+  grid-template-rows: 56px 1fr 96px 34px;
   border-radius: 22px;
   border: 1px solid #404452;
   background: linear-gradient(180deg, #2a2d36 0%, #1f2229 100%);
@@ -79,7 +79,8 @@ button {
 
 .topbtn,
 .toolbtn,
-.brushbtn {
+.brushbtn,
+.timebtn {
   border: 1px solid #4a4f5b;
   background: linear-gradient(180deg, #343844 0%, #2b2f3a 100%);
   color: var(--text);
@@ -97,7 +98,8 @@ button {
 
 .topbtn:hover,
 .toolbtn:hover,
-.brushbtn:hover {
+.brushbtn:hover,
+.timebtn:hover {
   border-color: #606778;
   color: #e3e9f1;
 }
@@ -150,7 +152,7 @@ button {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: 24px 1fr;
+  grid-template-rows: 24px 1fr auto;
   padding: 12px;
   gap: 8px;
 }
@@ -182,6 +184,84 @@ button {
   background: transparent;
   cursor: crosshair;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.timeline {
+  border: 1px solid #2c313d;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1a1e26 0%, #13161d 100%);
+  padding: 8px;
+}
+
+.timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.timeline-controls .topbtn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+
+.fps-wrap {
+  color: #98a1af;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  margin-left: auto;
+}
+
+.fps-wrap input {
+  width: 46px;
+  height: 24px;
+  margin-left: 6px;
+  border-radius: 4px;
+  border: 1px solid #43495a;
+  background: #232835;
+  color: #cfd7e3;
+  padding: 0 6px;
+}
+
+.frame-strip {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.frame-card {
+  width: 70px;
+  flex: 0 0 70px;
+  border: 1px solid #3a4050;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2a2f3d 0%, #1f2330 100%);
+  padding: 4px;
+  cursor: pointer;
+}
+
+.frame-card.is-active {
+  border-color: #d06458;
+  box-shadow: 0 0 0 1px rgba(208, 100, 88, 0.3) inset;
+}
+
+.frame-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  image-rendering: pixelated;
+  background: #10141d;
+}
+
+.frame-label {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 10px;
+  color: #adb5c2;
+  letter-spacing: 0.04em;
 }
 
 .color-preview {
@@ -238,6 +318,80 @@ button {
   height: 30px;
 }
 
+.timeline {
+  border-top: 1px solid #353944;
+  background: linear-gradient(180deg, #23262f 0%, #1a1d24 100%);
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 0;
+}
+
+.timeline-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.timebtn {
+  height: 30px;
+  padding: 0 10px;
+}
+
+.frame-strip {
+  min-width: 0;
+  height: 66px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.frame-card {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 60px;
+  border: 1px solid #505563;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2d323d 0%, #242833 100%);
+  color: #b7bfcb;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.frame-card.active {
+  border-color: var(--accent);
+  color: #ffd1c8;
+  box-shadow: inset 0 0 0 1px rgba(208, 100, 88, 0.3);
+}
+
+.frame-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #12151e;
+}
+
+.timeline-meta {
+  display: grid;
+  grid-template-columns: auto 110px 24px;
+  gap: 8px;
+  align-items: center;
+  color: #a4acb8;
+  font-size: 12px;
+}
+
+.fps-label {
+  letter-spacing: 0.08em;
+}
+
 .statusbar {
   border-top: 1px solid #353944;
   background: linear-gradient(180deg, #1d2027 0%, #14171d 100%);
@@ -259,6 +413,16 @@ button {
 
   .workspace {
     grid-template-columns: 82px 1fr 106px;
+  }
+
+  .timeline {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+
+  .timeline-controls,
+  .timeline-meta {
+    justify-self: start;
   }
 }
 

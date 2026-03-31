@@ -21,7 +21,8 @@
       </div>
       <div class="topbar-title">SPM3000</div>
       <div class="topbar-right">
-        <button id="exportBtn" class="topbtn">EXPORT PNG</button>
+        <button id="exportPngBtn" class="topbtn">EXPORT PNG</button>
+        <button id="exportGifBtn" class="topbtn">EXPORT GIF</button>
       </div>
     </header>
 
@@ -35,6 +36,9 @@
           <button class="toolbtn" data-tool="line">LINE</button>
           <button class="toolbtn" data-tool="rect">RECT</button>
           <button class="toolbtn" data-tool="circ">CIRC</button>
+          <button class="toolbtn" data-tool="eyedropper">PICK</button>
+          <button class="toolbtn" data-tool="select">SELECT</button>
+          <button class="toolbtn" data-tool="move">MOVE</button>
         </div>
       </aside>
 
@@ -45,6 +49,19 @@
         </div>
         <div class="canvas-stage" id="canvasStage">
           <canvas id="pixelCanvas" width="32" height="32" aria-label="Pixel Canvas"></canvas>
+        </div>
+        <div class="timeline">
+          <div class="timeline-controls">
+            <button id="prevFrameBtn" class="topbtn">PREV</button>
+            <button id="nextFrameBtn" class="topbtn">NEXT</button>
+            <button id="addFrameBtn" class="topbtn">ADD</button>
+            <button id="dupFrameBtn" class="topbtn">DUP</button>
+            <button id="delFrameBtn" class="topbtn">DEL</button>
+            <button id="playBtn" class="topbtn">PLAY</button>
+            <button id="onionBtn" class="topbtn">ONION</button>
+            <label class="fps-wrap">FPS <input id="fpsInput" type="number" min="1" max="60" value="12" /></label>
+          </div>
+          <div id="frameStrip" class="frame-strip"></div>
         </div>
       </section>
 
@@ -68,7 +85,7 @@
 
     <footer class="statusbar">
       <div id="statusLeft">X:-- Y:-- | PEN | #D06458</div>
-      <div>32x32 PX</div>
+      <div id="statusMid">F1/1 | 32x32 PX</div>
       <div>SPM3000 v1.0</div>
     </footer>
   </div>
