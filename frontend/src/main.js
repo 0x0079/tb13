@@ -1,7 +1,7 @@
 import { Call } from "@wailsio/runtime";
 
-let WIDTH = 32;
-let HEIGHT = 32;
+let WIDTH = 64;
+let HEIGHT = 64;
 
 const DEFAULT_PALETTE = [
   "#f7f2ef", "#ecd9d4", "#d06458",
@@ -766,8 +766,8 @@ async function openProject() {
       return;
     }
 
-    const projWidth = project.canvasWidth || 32;
-    const projHeight = project.canvasHeight || 32;
+    const projWidth = project.canvasWidth || 64;
+    const projHeight = project.canvasHeight || 64;
 
     const importedFrames = [];
     for (let i = 0; i < project.frames.length; i += 1) {
@@ -1103,3 +1103,202 @@ function renderThumb(pixels, thumbCanvas) {
   tctx.clearRect(0, 0, thumbCanvas.width, thumbCanvas.height);
   tctx.drawImage(temp, 0, 0, thumbCanvas.width, thumbCanvas.height);
 }
+
+// ── Agent API: window.spm3000 ──
+window.spm3000 = {
+  resizeTo(w, h) {
+    resizeTo(w, h);
+  },
+
+  getSize() {
+    return { width: WIDTH, height: HEIGHT };
+  },
+
+  drawPixel(x, y, hex) {
+    if (!inBounds(x, y)) return;
+    const rgba = hexToRgba(hex);
+    const off = index(x, y);
+    state.pixels[off] = rgba[0];
+    state.pixels[off + 1] = rgba[1];
+    state.pixels[off + 2] = rgba[2];
+    state.pixels[off + 3] = rgba[3];
+  },
+
+  erasePixel(x, y) {
+    if (!inBounds(x, y)) return;
+    const off = index(x, y);
+    state.pixels[off] = 0;
+    state.pixels[off + 1] = 0;
+    state.pixels[off + 2] = 0;
+    state.pixels[off + 3] = 0;
+  },
+
+  fillRect(x0, y0, w, h, hex) {
+    const rgba = hexToRgba(hex);
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        setPixel(state.pixels, x0 + dx, y0 + dy, rgba);
+      }
+    }
+  },
+
+  drawLine(x0, y0, x1, y1, hex) {
+    const rgba = hexToRgba(hex);
+    drawLinePixels(state.pixels, x0, y0, x1, y1, (x, y) => {
+      setPixel(state.pixels, x, y, rgba);
+    });
+  },
+
+  drawCircle(cx, cy, radius, hex) {
+    const rgba = hexToRgba(hex);
+    drawCircleOutline(state.pixels, cx, cy, radius, rgba, 1);
+  },
+
+  floodFill(x, y, hex) {
+    const rgba = hexToRgba(hex);
+    floodFill(state.pixels, x, y, rgba);
+  },
+
+  clear() {
+    state.pixels.fill(0);
+  },
+
+  render() {
+    persistActiveFrame();
+    renderFrameStrip();
+    render();
+  },
+
+  undo() {
+    undo();
+  },
+
+  redo() {
+    redo();
+  },
+
+  addFrame(label) {
+    persistActiveFrame();
+    const frame = newFrame(`frame-${Date.now()}`, label || `Frame ${state.frames.length + 1}`, state.fps);
+    state.frames.push(frame);
+    loadFrame(state.frames.length - 1);
+    return state.frames.length - 1;
+  },
+
+  duplicateFrame(index) {
+    if (index === undefined) index = state.activeFrameIndex;
+    persistActiveFrame();
+    const current = state.frames[index];
+    const dup = {
+      id: `frame-${Date.now()}`,
+      label: `${current.label} copy`,
+      duration: current.duration,
+      pixels: current.pixels.slice()
+    };
+    state.frames.splice(index + 1, 0, dup);
+    loadFrame(index + 1);
+    return index + 1;
+  },
+
+  deleteFrame(index) {
+    if (index === undefined) index = state.activeFrameIndex;
+    if (state.frames.length <= 1) return;
+    state.frames.splice(index, 1);
+    const target = Math.max(0, index - 1);
+    loadFrame(target);
+  },
+
+  switchFrame(index) {
+    if (index >= 0 && index < state.frames.length) {
+      loadFrame(index);
+    }
+  },
+
+  getCurrentFrame() {
+    return state.activeFrameIndex;
+  },
+
+  getFrameCount() {
+    return state.frames.length;
+  },
+
+  setFps(fps) {
+    state.fps = Math.max(1, Math.min(60, Number(fps) || 12));
+    fpsInput.value = String(state.fps);
+    state.frames.forEach((frame) => {
+      frame.duration = Math.round(1000 / state.fps);
+    });
+  },
+
+  play() {
+    if (!state.isPlaying) startPlayback();
+  },
+
+  stop() {
+    if (state.isPlaying) stopPlayback();
+  },
+
+  isPlaying() {
+    return state.isPlaying;
+  },
+
+  newProject(w, h) {
+    newProject(w, h);
+  },
+
+  exportPng() {
+    return exportPng();
+  },
+
+  exportGif() {
+    return exportGif();
+  },
+
+  // Get raw pixel data as a 2D array of hex strings (for reading what's on canvas)
+  getPixels() {
+    const result = [];
+    for (let y = 0; y < HEIGHT; y++) {
+      const row = [];
+      for (let x = 0; x < WIDTH; x++) {
+        const off = (y * WIDTH + x) * 4;
+        const a = state.pixels[off + 3];
+        if (a === 0) {
+          row.push(null);
+        } else {
+          row.push(rgbaToHex(state.pixels[off], state.pixels[off + 1], state.pixels[off + 2]));
+        }
+      }
+      result.push(row);
+    }
+    return result;
+  },
+
+  // Draw from a 2D array of hex strings (null = transparent)
+  drawPixels(grid) {
+    for (let y = 0; y < HEIGHT && y < grid.length; y++) {
+      for (let x = 0; x < WIDTH && x < grid[y].length; x++) {
+        if (grid[y][x] === null) {
+          erasePixel(x, y);
+        } else {
+          drawPixel(x, y, grid[y][x]);
+        }
+      }
+    }
+  },
+
+  setColor(hex) {
+    setColor(hex);
+  },
+
+  getColor() {
+    return state.colorHex;
+  },
+
+  hexToRgba(hex) {
+    return hexToRgba(hex);
+  },
+
+  rgbaToHex(r, g, b) {
+    return rgbaToHex(r, g, b);
+  }
+};
