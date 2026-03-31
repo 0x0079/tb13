@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A spm3000 application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/spm3000 %u
+Terminal=false
+Type=Application
+Icon=spm3000
+Categories=Utility;
+StartupWMClass=spm3000
+
+ 
