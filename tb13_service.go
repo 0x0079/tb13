@@ -157,6 +157,10 @@ func (s *TB13Service) ExportSVG(pixels []byte, width, height int) (string, error
 	return export.BuildSVG(pixels, width, height)
 }
 
+func (s *TB13Service) ExportAnimatedSVG(frames []models.ExportFrame, width, height, fps int, loop bool) (string, error) {
+	return export.BuildAnimatedSVG(frames, width, height, fps, loop)
+}
+
 func (s *TB13Service) ExportLottie(frames []models.ExportFrame, width, height, fps int) (string, error) {
 	return export.BuildLottie(frames, width, height, fps)
 }

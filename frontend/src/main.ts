@@ -1522,6 +1522,70 @@ Events.On("agent:command", (event) => {
   }
 });
 
+Events.On("agent:load-animation", (event) => {
+  const data = event.data as {
+    id: string;
+    width: number;
+    height: number;
+    fps: number;
+    loop: boolean;
+    palette: string[];
+    frames: { pixels: string; width: number; height: number }[];
+  };
+  try {
+    stopPlayback();
+
+    // Resize canvas to match animation dimensions
+    if (data.width !== WIDTH || data.height !== HEIGHT) {
+      resizeTo(data.width, data.height);
+    }
+
+    // Set FPS
+    state.fps = Math.max(1, Math.min(60, data.fps || 6));
+    fpsInput.value = String(state.fps);
+
+    // Clear existing frames and create new ones from the payload
+    state.frames = [];
+    state.history.length = 0;
+    state.future.length = 0;
+
+    for (let i = 0; i < data.frames.length; i++) {
+      const frameData = data.frames[i];
+      const binary = atob(frameData.pixels);
+      const pixels = new Uint8ClampedArray(binary.length);
+      for (let j = 0; j < binary.length; j++) {
+        pixels[j] = binary.charCodeAt(j);
+      }
+      state.frames.push({
+        id: `frame-${i + 1}`,
+        label: `Frame ${i + 1}`,
+        duration: Math.round(1000 / state.fps),
+        pixels,
+      });
+    }
+
+    // Load first frame
+    state.activeFrameIndex = 0;
+    state.pixels = state.frames[0].pixels.slice();
+
+    // Update palette UI
+    if (data.palette && data.palette.length > 0) {
+      DEFAULT_PALETTE.length = 0;
+      data.palette.forEach((c) => DEFAULT_PALETTE.push(c.toUpperCase()));
+      setupPalette();
+      setColor(DEFAULT_PALETTE[0]);
+    }
+
+    resizeCanvas();
+    renderFrameStrip();
+    render();
+
+    Call.ByName("main.TB13Service.AgentResponse", data.id, true, `loaded ${data.frames.length} frames`, "");
+  } catch (err) {
+    Call.ByName("main.TB13Service.AgentResponse", data.id, false, "", String(err instanceof Error ? err.message : err));
+  }
+});
+
 Events.On("agent:screenshot-request", (event) => {
   const { id } = event.data as AgentCommand;
   try {

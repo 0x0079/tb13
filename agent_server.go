@@ -73,6 +73,7 @@ func (s *AgentServer) Start() {
 	mux.HandleFunc("/screenshot", s.handleScreenshot)
 	mux.HandleFunc("/command", s.handleCommand)
 	mux.HandleFunc("/status", s.handleStatus)
+	mux.HandleFunc("/animation", s.handleAnimation)
 
 	addr := fmt.Sprintf("127.0.0.1:%d", agentPort)
 	server := &http.Server{
@@ -188,6 +189,76 @@ func (s *AgentServer) handleScreenshot(w http.ResponseWriter, r *http.Request) {
 		delete(s.pendingRequests, reqID)
 		s.mu.Unlock()
 		http.Error(w, "timeout", http.StatusGatewayTimeout)
+	}
+}
+
+// POST /animation
+// Body: the JSON structure defined in doc/use.md (palette, frames, fps, loop).
+// Parses the animation in Go, emits "agent:load-animation" to the frontend,
+// then waits for the frontend to confirm loading.
+func (s *AgentServer) handleAnimation(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "use POST", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload AnimationPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	meta, framesJSON, err := ParseAnimation(&payload)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(agentResponse{
+			ID:      "anim-" + fmt.Sprintf("%d", time.Now().UnixNano()),
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	reqID := fmt.Sprintf("anim-%d", time.Now().UnixNano())
+
+	ch := make(chan agentResponse, 1)
+	s.mu.Lock()
+	s.pendingRequests[reqID] = ch
+	s.mu.Unlock()
+
+	eventData := map[string]interface{}{
+		"id":      reqID,
+		"width":   meta.Width,
+		"height":  meta.Height,
+		"fps":     meta.FPS,
+		"loop":    meta.Loop,
+		"palette": meta.Palette,
+		"frames":  json.RawMessage(framesJSON),
+	}
+	if !s.emitEvent("agent:load-animation", eventData) && s.win == nil {
+		s.mu.Lock()
+		delete(s.pendingRequests, reqID)
+		s.mu.Unlock()
+		http.Error(w, "window not ready", http.StatusServiceUnavailable)
+		return
+	}
+
+	select {
+	case resp := <-ch:
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+	case <-time.After(30 * time.Second):
+		s.mu.Lock()
+		delete(s.pendingRequests, reqID)
+		s.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusGatewayTimeout)
+		json.NewEncoder(w).Encode(agentResponse{
+			ID:      reqID,
+			Success: false,
+			Error:   "timeout waiting for frontend to load animation",
+		})
 	}
 }
 
