@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"changeme/backend/import"
 	"changeme/backend/export"
 	"changeme/backend/models"
 	"changeme/backend/palette"
@@ -209,6 +210,27 @@ func (s *TB13Service) ExportPaletteDialog(p models.Palette) (string, error) {
 		path += ".hex"
 	}
 	return path, palette.ExportHEX(path, p)
+}
+
+func (s *TB13Service) ImportImageDialog() (*importimg.ImportResult, error) {
+	if s.app == nil {
+		return nil, errors.New("app not ready")
+	}
+	path, err := s.app.Dialog.OpenFile().
+		SetTitle("Import Image").
+		CanChooseFiles(true).
+		PromptForSingleSelection()
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read image file: %w", err)
+	}
+	return importimg.Import(data, filepath.Base(path))
 }
 
 func (s *TB13Service) GetAppVersion() string {

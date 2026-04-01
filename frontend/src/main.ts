@@ -167,7 +167,7 @@ const undoBtn = document.getElementById("undoBtn") as HTMLButtonElement;
 const redoBtn = document.getElementById("redoBtn") as HTMLButtonElement;
 const exportPngBtn = document.getElementById("exportPngBtn") as HTMLButtonElement;
 const exportGifBtn = document.getElementById("exportGifBtn") as HTMLButtonElement;
-
+const importSvgBtn = document.getElementById("importSvgBtn") as HTMLButtonElement;
 const addFrameBtn = document.getElementById("addFrameBtn") as HTMLButtonElement;
 const dupFrameBtn = document.getElementById("dupFrameBtn") as HTMLButtonElement;
 const delFrameBtn = document.getElementById("delFrameBtn") as HTMLButtonElement;
@@ -246,6 +246,7 @@ function bindUi() {
   redoBtn.addEventListener("click", redo);
   exportPngBtn.addEventListener("click", exportPng);
   exportGifBtn.addEventListener("click", exportGif);
+  importSvgBtn.addEventListener("click", importImage);
 
   addFrameBtn.addEventListener("click", addFrame);
   dupFrameBtn.addEventListener("click", duplicateFrame);
@@ -801,6 +802,78 @@ async function exportGif() {
   } catch (error) {
     console.error("export gif failed", error);
   }
+}
+
+async function importImage() {
+  stopPlayback();
+
+  let result: { width: number; height: number; frames: { pixels: number[]; duration: number; label: string }[] };
+  try {
+    result = await Call.ByName("main.TB13Service.ImportImageDialog");
+  } catch (error) {
+    console.error("import image failed", error);
+    return;
+  }
+
+  if (!result || !result.frames || result.frames.length === 0) return;
+
+  const srcW = result.width;
+  const srcH = result.height;
+
+  state.frames = result.frames.map((f, i) => ({
+    id: `frame-${Date.now()}-${i}`,
+    label: f.label || `Frame ${i + 1}`,
+    duration: f.duration || Math.round(1000 / state.fps),
+    pixels: downsampleToGrid(new Uint8ClampedArray(f.pixels), srcW, srcH)
+  }));
+  state.activeFrameIndex = 0;
+  state.pixels = state.frames[0].pixels.slice();
+  state.selection = null;
+  state.history.length = 0;
+  state.future.length = 0;
+
+  resizeCanvas();
+  renderFrameStrip();
+  render();
+  updateCanvasInfo();
+}
+
+function downsampleToGrid(rgbaData: Uint8ClampedArray, srcW: number, srcH: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+  const cellW = srcW / WIDTH;
+  const cellH = srcH / HEIGHT;
+
+  for (let gy = 0; gy < HEIGHT; gy++) {
+    for (let gx = 0; gx < WIDTH; gx++) {
+      const startX = Math.floor(gx * cellW);
+      const endX = Math.floor((gx + 1) * cellW);
+      const startY = Math.floor(gy * cellH);
+      const endY = Math.floor((gy + 1) * cellH);
+
+      let rSum = 0, gSum = 0, bSum = 0, aSum = 0, count = 0;
+
+      for (let sy = startY; sy < endY; sy++) {
+        for (let sx = startX; sx < endX; sx++) {
+          const off = (sy * srcW + sx) * 4;
+          rSum += rgbaData[off];
+          gSum += rgbaData[off + 1];
+          bSum += rgbaData[off + 2];
+          aSum += rgbaData[off + 3];
+          count++;
+        }
+      }
+
+      const dstOff = (gy * WIDTH + gx) * 4;
+      if (count > 0) {
+        out[dstOff] = Math.round(rSum / count);
+        out[dstOff + 1] = Math.round(gSum / count);
+        out[dstOff + 2] = Math.round(bSum / count);
+        out[dstOff + 3] = Math.round(aSum / count);
+      }
+    }
+  }
+
+  return out;
 }
 
 function resizeTo(newWidth: number, newHeight: number): void {
