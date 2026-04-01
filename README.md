@@ -1,59 +1,63 @@
-# Welcome to Your New Wails3 Project!
+# TB13
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+> WIP
 
-## Getting Started
+A pixel matrix editor for creating pixel art and frame-by-frame animations, built with Wails3 + Go + React.
 
-1. Navigate to your project directory in the terminal.
+## Features
 
-2. To run your application in development mode, use the following command:
+- **Pixel canvas** with configurable sizes (16x16, 32x32, 48x48, 64x64, 128x128)
+- **Drawing tools**: Pen, Eraser, Fill, Line, Rectangle, Circle, Eyedropper, Select, Move
+- **Frame animation**: Add, duplicate, delete, reorder frames with onion skinning
+- **Playback**: Preview animation at adjustable FPS
+- **Export**: PNG, GIF, SVG, Lottie, Sprite Sheet
+- **Project files**: Save/load `.spm.json` project files
+- **Palette system**: Built-in palette with import/export support (`.hex`)
+- **Agent API**: HTTP server on port 3777 for external AI agents to control the editor
 
-   ```
-   wails3 dev
-   ```
+## Tech Stack
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+- **Backend**: Go + [Wails3](https://v3.wails.io/)
+- **Frontend**: TypeScript + Vite + React
+- **Runtime**: @wailsio/runtime for Go↔Frontend bindings
 
-3. To build your application for production, use:
+## Development
 
-   ```
-   wails3 build
-   ```
+```bash
+# Run in dev mode with hot-reload
+wails3 dev
 
-   This will create a production-ready executable in the `build` directory.
-
-## Exploring Wails3 Features
-
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
-
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
-
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
-
-   ```
-   go run .
-   ```
-
-   Note: Some examples may be under development during the alpha phase.
-
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
-
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
+# Build for production
+wails3 build
+```
 
 ## Project Structure
 
-Take a moment to familiarize yourself with your project structure:
+```
+├── main.go              # App entry point
+├── tb13_service.go      # Core service (Go↔Frontend bindings)
+├── agent_server.go      # HTTP API for external agents
+├── backend/
+│   ├── models/          # Data models (TB13Project, Frame, Palette)
+│   ├── project/         # Project save/load
+│   ├── export/          # Exporters (PNG, GIF, SVG, Lottie, Sprite Sheet)
+│   └── palette/         # Palette import/export
+├── frontend/
+│   ├── src/main.ts      # Main UI logic
+│   ├── index.html       # Shell markup
+│   ├── public/style.css # Styles
+│   └── bindings/        # Auto-generated TS bindings
+└── build/               # Platform-specific build configs (macOS, iOS, Windows, Linux)
+```
 
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
+## Agent API
 
-## Next Steps
+TB13 exposes an HTTP API on `http://127.0.0.1:3777` for programmatic control:
 
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
+| Endpoint      | Method   | Description                                                      |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `/command`    | POST     | Execute a drawing command (resizeTo, drawPixel, floodFill, etc.) |
+| `/screenshot` | GET/POST | Capture a PNG screenshot of the current canvas                   |
+| `/status`     | GET      | Get current editor state (size, frames, FPS, tool, color)        |
 
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+Frontend API is available via `window.tb13` in the webview console.
