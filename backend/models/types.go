@@ -14,7 +14,7 @@ type SerializedFrame struct {
 	Pixels   string `json:"pixels"`
 }
 
-type SPMProject struct {
+type TB13Project struct {
 	Version      string            `json:"version"`
 	Name         string            `json:"name"`
 	CanvasWidth  int               `json:"canvasWidth"`

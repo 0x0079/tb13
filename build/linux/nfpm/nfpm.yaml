@@ -3,26 +3,26 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "spm3000"
+name: "tb13"
 arch: ${GOARCH}
 platform: "linux"
 version: "0.1.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A spm3000 application"
+description: "A tb13 application"
 vendor: "My Company"
 homepage: "https://wails.io"
 license: "MIT"
 release: "1"
 
 contents:
-  - src: "./bin/spm3000"
-    dst: "/usr/local/bin/spm3000"
+  - src: "./bin/tb13"
+    dst: "/usr/local/bin/tb13"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/spm3000.png"
-  - src: "./build/linux/spm3000.desktop"
-    dst: "/usr/share/applications/spm3000.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/tb13.png"
+  - src: "./build/linux/tb13.desktop"
+    dst: "/usr/share/applications/tb13.desktop"
 
 # Default dependencies for Debian 12/Ubuntu 22.04+ with WebKit 4.1
 depends:

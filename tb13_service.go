@@ -13,42 +13,60 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-type SPMService struct {
-	app *application.App
+type TB13Service struct {
+	app         *application.App
+	agentServer *AgentServer
 }
 
-func (s *SPMService) SetApp(app *application.App) {
+func (s *TB13Service) SetApp(app *application.App) {
 	s.app = app
 }
 
-func (s *SPMService) ServiceName() string {
-	return "SPMService"
+func (s *TB13Service) SetAgentServer(as *AgentServer) {
+	s.agentServer = as
 }
 
-func (s *SPMService) NewProject(width, height int) models.SPMProject {
+// AgentResponse is called from the frontend to send back the result of an agent command.
+func (s *TB13Service) AgentResponse(id string, success bool, result string, errMsg string) {
+	if s.agentServer == nil {
+		return
+	}
+	s.agentServer.HandleFrontendResponse(agentResponse{
+		ID:      id,
+		Success: success,
+		Result:  result,
+		Error:   errMsg,
+	})
+}
+
+func (s *TB13Service) ServiceName() string {
+	return "TB13Service"
+}
+
+func (s *TB13Service) NewProject(width, height int) models.TB13Project {
 	return project.NewProject(width, height)
 }
 
-func (s *SPMService) SaveProject(p models.SPMProject, path string) error {
+func (s *TB13Service) SaveProject(p models.TB13Project, path string) error {
 	if path == "" {
 		return errors.New("path is required")
 	}
 	return project.SaveProject(p, path)
 }
 
-func (s *SPMService) OpenProject(path string) (models.SPMProject, error) {
+func (s *TB13Service) OpenProject(path string) (models.TB13Project, error) {
 	if path == "" {
-		return models.SPMProject{}, errors.New("path is required")
+		return models.TB13Project{}, errors.New("path is required")
 	}
 	return project.OpenProject(path)
 }
 
-func (s *SPMService) SaveProjectDialog(p models.SPMProject) (string, error) {
+func (s *TB13Service) SaveProjectDialog(p models.TB13Project) (string, error) {
 	if s.app == nil {
 		return "", errors.New("app not ready")
 	}
 	path, err := s.app.Dialog.SaveFile().
-		SetMessage("Save SPM3000 Project").
+		SetMessage("Save TB13 Project").
 		SetFilename(defaultProjectName(p.Name)).
 		PromptForSingleSelection()
 	if err != nil {
@@ -63,37 +81,37 @@ func (s *SPMService) SaveProjectDialog(p models.SPMProject) (string, error) {
 	return path, project.SaveProject(p, path)
 }
 
-func (s *SPMService) OpenProjectDialog() (models.SPMProject, error) {
+func (s *TB13Service) OpenProjectDialog() (models.TB13Project, error) {
 	if s.app == nil {
-		return models.SPMProject{}, errors.New("app not ready")
+		return models.TB13Project{}, errors.New("app not ready")
 	}
 	path, err := s.app.Dialog.OpenFile().
-		SetTitle("Open SPM3000 Project").
+		SetTitle("Open TB13 Project").
 		CanChooseFiles(true).
 		PromptForSingleSelection()
 	if err != nil {
-		return models.SPMProject{}, err
+		return models.TB13Project{}, err
 	}
 	if path == "" {
-		return models.SPMProject{}, nil
+		return models.TB13Project{}, nil
 	}
 	return project.OpenProject(path)
 }
 
-func (s *SPMService) ExportPNG(pixels []byte, width, height int, path string) error {
+func (s *TB13Service) ExportPNG(pixels []byte, width, height int, path string) error {
 	if path == "" {
 		return errors.New("path is required")
 	}
 	return export.WritePNG(pixels, width, height, path)
 }
 
-func (s *SPMService) ExportPNGDialog(pixels []byte, width, height int) (string, error) {
+func (s *TB13Service) ExportPNGDialog(pixels []byte, width, height int) (string, error) {
 	if s.app == nil {
 		return "", errors.New("app not ready")
 	}
 	path, err := s.app.Dialog.SaveFile().
 		SetMessage("Export PNG").
-		SetFilename("spm3000.png").
+		SetFilename("tb13.png").
 		PromptForSingleSelection()
 	if err != nil {
 		return "", err
@@ -107,20 +125,20 @@ func (s *SPMService) ExportPNGDialog(pixels []byte, width, height int) (string, 
 	return path, export.WritePNG(pixels, width, height, path)
 }
 
-func (s *SPMService) ExportGIF(frames []models.ExportFrame, width, height, fps int, path string) error {
+func (s *TB13Service) ExportGIF(frames []models.ExportFrame, width, height, fps int, path string) error {
 	if path == "" {
 		return errors.New("path is required")
 	}
 	return export.WriteGIF(frames, width, height, fps, path)
 }
 
-func (s *SPMService) ExportGIFDialog(frames []models.ExportFrame, width, height, fps int) (string, error) {
+func (s *TB13Service) ExportGIFDialog(frames []models.ExportFrame, width, height, fps int) (string, error) {
 	if s.app == nil {
 		return "", errors.New("app not ready")
 	}
 	path, err := s.app.Dialog.SaveFile().
 		SetMessage("Export GIF").
-		SetFilename("spm3000.gif").
+		SetFilename("tb13.gif").
 		PromptForSingleSelection()
 	if err != nil {
 		return "", err
@@ -134,29 +152,29 @@ func (s *SPMService) ExportGIFDialog(frames []models.ExportFrame, width, height,
 	return path, export.WriteGIF(frames, width, height, fps, path)
 }
 
-func (s *SPMService) ExportSVG(pixels []byte, width, height int) (string, error) {
+func (s *TB13Service) ExportSVG(pixels []byte, width, height int) (string, error) {
 	return export.BuildSVG(pixels, width, height)
 }
 
-func (s *SPMService) ExportLottie(frames []models.ExportFrame, width, height, fps int) (string, error) {
+func (s *TB13Service) ExportLottie(frames []models.ExportFrame, width, height, fps int) (string, error) {
 	return export.BuildLottie(frames, width, height, fps)
 }
 
-func (s *SPMService) ExportSpriteSheet(frames []models.ExportFrame, width, height int, path string) error {
+func (s *TB13Service) ExportSpriteSheet(frames []models.ExportFrame, width, height int, path string) error {
 	if path == "" {
 		return errors.New("path is required")
 	}
 	return export.WriteSpriteSheet(frames, width, height, path)
 }
 
-func (s *SPMService) ImportPalette(path string) (models.Palette, error) {
+func (s *TB13Service) ImportPalette(path string) (models.Palette, error) {
 	if path == "" {
 		return models.Palette{}, errors.New("path is required")
 	}
 	return palette.ImportPalette(path)
 }
 
-func (s *SPMService) ImportPaletteDialog() (models.Palette, error) {
+func (s *TB13Service) ImportPaletteDialog() (models.Palette, error) {
 	if s.app == nil {
 		return models.Palette{}, errors.New("app not ready")
 	}
@@ -173,7 +191,7 @@ func (s *SPMService) ImportPaletteDialog() (models.Palette, error) {
 	return palette.ImportPalette(path)
 }
 
-func (s *SPMService) ExportPaletteDialog(p models.Palette) (string, error) {
+func (s *TB13Service) ExportPaletteDialog(p models.Palette) (string, error) {
 	if s.app == nil {
 		return "", errors.New("app not ready")
 	}
@@ -193,21 +211,21 @@ func (s *SPMService) ExportPaletteDialog(p models.Palette) (string, error) {
 	return path, palette.ExportHEX(path, p)
 }
 
-func (s *SPMService) GetAppVersion() string {
-	return "SPM3000 1.0.0"
+func (s *TB13Service) GetAppVersion() string {
+	return "TB13 1.0.0"
 }
 
-func (s *SPMService) ShowAbout() {
+func (s *TB13Service) ShowAbout() {
 	if s.app == nil {
 		return
 	}
 	s.app.Dialog.Info().
-		SetTitle("About SPM3000").
-		SetMessage("SPM3000\nPixel editor powered by Wails3 + Go.").
+		SetTitle("About TB13").
+		SetMessage("TB13\nPixel editor powered by Wails3 + Go.").
 		Show()
 }
 
-func (s *SPMService) WriteTextFile(path string, content string) error {
+func (s *TB13Service) WriteTextFile(path string, content string) error {
 	if path == "" {
 		return errors.New("path is required")
 	}

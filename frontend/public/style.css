@@ -36,7 +36,7 @@ body {
   background: radial-gradient(1200px 700px at 50% -120px, #3a3f4c 0%, #20222b 40%, #151821 100%);
 }
 
-.spm-app {
+.tb13-app {
   width: min(1280px, 100vw);
   height: min(900px, 100vh);
   margin: 0 auto;
@@ -437,7 +437,7 @@ button {
 }
 
 @media (max-width: 980px) {
-  .spm-app {
+  .tb13-app {
     border-radius: 0;
     width: 100vw;
     height: 100vh;

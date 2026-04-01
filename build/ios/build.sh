@@ -2,8 +2,8 @@
 set -e
 
 # Build configuration
-APP_NAME="spm3000"
-BUNDLE_ID="com.example.spm3000"
+APP_NAME="tb13"
+BUNDLE_ID="com.example.tb13"
 VERSION="0.1.0"
 BUILD_NUMBER="0.1.0"
 BUILD_DIR="build/ios"

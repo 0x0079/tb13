@@ -112,7 +112,7 @@ func BuildLottie(frames []models.ExportFrame, width, height, fps int) (string, e
 		OutPoint: len(frames),
 		Width:    width,
 		Height:   height,
-		Name:     "SPM3000 Export",
+		Name:     "TB13 Export",
 		Assets:   assets,
 		Layers:   layers,
 	}

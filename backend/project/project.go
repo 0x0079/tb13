@@ -9,9 +9,9 @@ import (
 	"changeme/backend/models"
 )
 
-func NewProject(width, height int) models.SPMProject {
+func NewProject(width, height int) models.TB13Project {
 	now := time.Now().Format(time.RFC3339)
-	return models.SPMProject{
+	return models.TB13Project{
 		Version:      "1.0",
 		Name:         "Untitled",
 		CanvasWidth:  width,
@@ -31,7 +31,7 @@ func NewProject(width, height int) models.SPMProject {
 	}
 }
 
-func SaveProject(project models.SPMProject, path string) error {
+func SaveProject(project models.TB13Project, path string) error {
 	project.UpdatedAt = time.Now().Format(time.RFC3339)
 	if project.CreatedAt == "" {
 		project.CreatedAt = project.UpdatedAt
@@ -46,8 +46,8 @@ func SaveProject(project models.SPMProject, path string) error {
 	return nil
 }
 
-func OpenProject(path string) (models.SPMProject, error) {
-	var result models.SPMProject
+func OpenProject(path string) (models.TB13Project, error) {
+	var result models.TB13Project
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return result, fmt.Errorf("read project: %w", err)

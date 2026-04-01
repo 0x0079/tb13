@@ -67,7 +67,7 @@ interface AgentCommand {
   args?: string | unknown[];
 }
 
-interface SpmApi {
+interface TB13Api {
   resizeTo: (w: number, h: number) => void;
   getSize: () => { width: number; height: number };
   drawPixel: (x: number, y: number, hex: string) => void;
@@ -103,7 +103,7 @@ interface SpmApi {
 
 declare global {
   interface Window {
-    spm3000: SpmApi;
+    tb13: TB13Api;
   }
 }
 
@@ -768,7 +768,7 @@ function drawSelectionOverlay() {
 async function exportPng() {
   persistActiveFrame();
   try {
-    const path = await Call.ByName("main.SPMService.ExportPNGDialog", Array.from(state.pixels), WIDTH, HEIGHT);
+    const path = await Call.ByName("main.TB13Service.ExportPNGDialog", Array.from(state.pixels), WIDTH, HEIGHT);
     if (path) {
       return;
     }
@@ -783,7 +783,7 @@ async function exportPng() {
   exportCtx.putImageData(new ImageData(state.pixels as Uint8ClampedArray<ArrayBuffer>, WIDTH, HEIGHT), 0, 0);
 
   const link = document.createElement("a");
-  link.download = `spm3000-${Date.now()}.png`;
+  link.download = `tb13-${Date.now()}.png`;
   link.href = exportCanvas.toDataURL("image/png");
   link.click();
 }
@@ -797,7 +797,7 @@ async function exportGif() {
   }));
 
   try {
-    await Call.ByName("main.SPMService.ExportGIFDialog", payload, WIDTH, HEIGHT, state.fps);
+    await Call.ByName("main.TB13Service.ExportGIFDialog", payload, WIDTH, HEIGHT, state.fps);
   } catch (error) {
     console.error("export gif failed", error);
   }
@@ -848,7 +848,7 @@ async function newProject(width?: number, height?: number): Promise<void> {
   updateCanvasInfo();
 
   try {
-    const result = await Call.ByName("main.SPMService.NewProject", WIDTH, HEIGHT);
+    const result = await Call.ByName("main.TB13Service.NewProject", WIDTH, HEIGHT);
     if (result && result.name) {
       state.projectName = result.name;
     }
@@ -861,7 +861,7 @@ async function saveProject() {
   persistActiveFrame();
   try {
     const payload = buildProjectPayload();
-    await Call.ByName("main.SPMService.SaveProjectDialog", payload);
+    await Call.ByName("main.TB13Service.SaveProjectDialog", payload);
   } catch (error) {
     console.error("save project failed", error);
   }
@@ -870,7 +870,7 @@ async function saveProject() {
 async function openProject() {
   stopPlayback();
   try {
-    const project = await Call.ByName("main.SPMService.OpenProjectDialog");
+    const project = await Call.ByName("main.TB13Service.OpenProjectDialog");
     if (!project || !project.frames || project.frames.length === 0) {
       return;
     }
@@ -1215,8 +1215,8 @@ function renderThumb(pixels: Uint8ClampedArray, thumbCanvas: HTMLCanvasElement):
   tctx.drawImage(temp, 0, 0, thumbCanvas.width, thumbCanvas.height);
 }
 
-// ── Agent API: window.spm3000 ──
-window.spm3000 = {
+// ── Agent API: window.tb13 ──
+window.tb13 = {
   resizeTo(w, h) {
     resizeTo(w, h);
   },
@@ -1419,11 +1419,11 @@ Events.On("agent:command", (event) => {
   const { id, command, args } = event.data as AgentCommand;
   try {
     const params = Array.isArray(args) ? args : args ? JSON.parse(args as string) : [];
-    const api = window.spm3000;
+    const api = window.tb13;
 
     const fn = (api as unknown as Record<string, unknown>)[command];
     if (typeof fn !== "function") {
-      Call.ByName("main.SPMService.AgentResponse", id, false, "", `unknown command: ${command}`);
+      Call.ByName("main.TB13Service.AgentResponse", id, false, "", `unknown command: ${command}`);
       return;
     }
 
@@ -1433,19 +1433,19 @@ Events.On("agent:command", (event) => {
     if (result instanceof Promise) {
       result
         .then(() => {
-          Call.ByName("main.SPMService.AgentResponse", id, true, `ok: ${command}`, "");
+          Call.ByName("main.TB13Service.AgentResponse", id, true, `ok: ${command}`, "");
         })
         .catch((err) => {
-          Call.ByName("main.SPMService.AgentResponse", id, false, "", String(err));
+          Call.ByName("main.TB13Service.AgentResponse", id, false, "", String(err));
         });
       return;
     }
 
     // Sync result
     const resultStr = result !== undefined ? JSON.stringify(result) : `ok: ${command}`;
-    Call.ByName("main.SPMService.AgentResponse", id, true, resultStr, "");
+    Call.ByName("main.TB13Service.AgentResponse", id, true, resultStr, "");
   } catch (err) {
-    Call.ByName("main.SPMService.AgentResponse", id, false, "", String(err instanceof Error ? err.message : err));
+    Call.ByName("main.TB13Service.AgentResponse", id, false, "", String(err instanceof Error ? err.message : err));
   }
 });
 
@@ -1463,9 +1463,9 @@ Events.On("agent:screenshot-request", (event) => {
     const dataUrl = exportCanvas.toDataURL("image/png");
     const base64 = dataUrl.split(",")[1]!;
 
-    Call.ByName("main.SPMService.AgentResponse", id, true, base64, String(state.frames.length));
+    Call.ByName("main.TB13Service.AgentResponse", id, true, base64, String(state.frames.length));
   } catch (err) {
-    Call.ByName("main.SPMService.AgentResponse", id, false, "", String(err instanceof Error ? err.message : err));
+    Call.ByName("main.TB13Service.AgentResponse", id, false, "", String(err instanceof Error ? err.message : err));
   }
 });
 
@@ -1482,5 +1482,5 @@ Events.On("agent:status-request", (event) => {
     projectName: state.projectName,
     isPlaying: state.isPlaying,
   };
-  Call.ByName("main.SPMService.AgentResponse", id, true, JSON.stringify(status), "");
+  Call.ByName("main.TB13Service.AgentResponse", id, true, JSON.stringify(status), "");
 });

@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -19,7 +20,7 @@ var assets embed.FS
 // and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
 // logs any error that might occur.
 func main() {
-	spmService := &SPMService{}
+	tb13Service := &TB13Service{}
 
 	// Create a new Wails application by providing the necessary options.
 	// Variables 'Name' and 'Description' are for application metadata.
@@ -27,10 +28,10 @@ func main() {
 	// 'Bind' is a list of Go struct instances. The frontend has access to the methods of these instances.
 	// 'Mac' options tailor the application when running an macOS.
 	app := application.New(application.Options{
-		Name:        "SPM3000",
+		Name:        "TB13",
 		Description: "Pixel Matrix Editor",
 		Services: []application.Service{
-			application.NewService(spmService),
+			application.NewService(tb13Service),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -39,15 +40,13 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
-	spmService.SetApp(app)
+	tb13Service.SetApp(app)
 
 	// Create a new window with the necessary options.
-	// 'Title' is the title of the window.
-	// 'Mac' options tailor the window when running on macOS.
-	// 'BackgroundColour' is the background colour of the window.
-	// 'URL' is the URL that will be loaded into the webview.
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Window 1",
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:  "TB13",
+		Width:  1024,
+		Height: 768,
 		Mac: application.MacWindow{
 			Backdrop: application.MacBackdropTranslucent,
 			// TitleBar: application.MacTitleBarHidden,
@@ -55,6 +54,15 @@ func main() {
 		BackgroundColour: application.NewRGB(27, 38, 54),
 		URL:              "/",
 	})
+
+	// Start the agent HTTP API server (for external AI agents)
+	agentServer := NewAgentServer()
+	agentServer.SetWindow(win)
+	tb13Service.SetAgentServer(agentServer)
+	go func() {
+		time.Sleep(2 * time.Second)
+		agentServer.Start()
+	}()
 
 	// Run the application. This blocks until the application has been exited.
 	err := app.Run()

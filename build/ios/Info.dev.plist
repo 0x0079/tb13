@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>spm3000</string>
+    <string>tb13</string>
     <key>CFBundleIdentifier</key>
-    <string>com.example.spm3000.dev</string>
+    <string>com.example.tb13.dev</string>
     <key>CFBundleName</key>
     <string>My Product (Dev)</string>
     <key>CFBundleDisplayName</key>

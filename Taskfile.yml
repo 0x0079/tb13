@@ -9,7 +9,7 @@ includes:
   android: ./build/android/Taskfile.yml
 
 vars:
-  APP_NAME: "spm3000"
+  APP_NAME: "tb13"
   BIN_DIR: "bin"
   VITE_PORT: '{{.WAILS_VITE_PORT | default 3000}}'
 
