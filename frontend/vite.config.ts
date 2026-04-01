@@ -3,7 +3,7 @@ import wails from "@wailsio/runtime/plugins/vite";
 import fs from "node:fs";
 import path from "node:path";
 
-const bindingsRoot = path.resolve(__dirname, "bindings");
+const bindingsRoot = path.resolve(import.meta.dirname, "bindings");
 const hasGeneratedBindings = fs.existsSync(path.join(bindingsRoot, "github.com"));
 
 // https://vitejs.dev/config/

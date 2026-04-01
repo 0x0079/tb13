@@ -1,16 +1,125 @@
-import { Call } from "@wailsio/runtime";
+import { Call, Events } from "@wailsio/runtime";
+
+// ── Types ──
+
+type RGBA = [number, number, number, number];
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface Selection {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface MoveState {
+  anchor: Point;
+  source: Uint8ClampedArray;
+  rect: Rect;
+}
+
+interface Frame {
+  id: string;
+  label: string;
+  duration: number;
+  pixels: Uint8ClampedArray;
+}
+
+interface AppState {
+  projectName: string;
+  frames: Frame[];
+  activeFrameIndex: number;
+  pixels: Uint8ClampedArray;
+  tool: string;
+  brushSize: number;
+  colorHex: string;
+  color: RGBA;
+  showGrid: boolean;
+  onionSkin: boolean;
+  isPlaying: boolean;
+  fps: number;
+  playbackTimer: ReturnType<typeof window.setInterval> | null;
+  selection: Selection | null;
+  moveState: MoveState | null;
+  drawing: boolean;
+  dragStart: Point | null;
+  lastPoint: Point | null;
+  snapshot: Uint8ClampedArray | null;
+  history: Uint8ClampedArray[];
+  future: Uint8ClampedArray[];
+  hover: { x: number | null; y: number | null };
+}
+
+interface AgentCommand {
+  id: string;
+  command: string;
+  args?: string | unknown[];
+}
+
+interface SpmApi {
+  resizeTo: (w: number, h: number) => void;
+  getSize: () => { width: number; height: number };
+  drawPixel: (x: number, y: number, hex: string) => void;
+  erasePixel: (x: number, y: number) => void;
+  fillRect: (x0: number, y0: number, w: number, h: number, hex: string) => void;
+  drawLine: (x0: number, y0: number, x1: number, y1: number, hex: string) => void;
+  drawCircle: (cx: number, cy: number, radius: number, hex: string) => void;
+  floodFill: (x: number, y: number, hex: string) => void;
+  clear: () => void;
+  render: () => void;
+  undo: () => void;
+  redo: () => void;
+  addFrame: (label?: string) => number;
+  duplicateFrame: (index?: number) => number;
+  deleteFrame: (index?: number) => void;
+  switchFrame: (index: number) => void;
+  getCurrentFrame: () => number;
+  getFrameCount: () => number;
+  setFps: (fps: number) => void;
+  play: () => void;
+  stop: () => void;
+  isPlaying: () => boolean;
+  newProject: (w?: number, h?: number) => void;
+  exportPng: () => Promise<void>;
+  exportGif: () => Promise<void>;
+  getPixels: () => (string | null)[][];
+  drawPixels: (grid: (string | null)[][]) => void;
+  setColor: (hex: string) => void;
+  getColor: () => string;
+  hexToRgba: (hex: string) => RGBA;
+  rgbaToHex: (r: number, g: number, b: number) => string;
+}
+
+declare global {
+  interface Window {
+    spm3000: SpmApi;
+  }
+}
+
+// ── Constants & State ──
 
 let WIDTH = 64;
 let HEIGHT = 64;
 
-const DEFAULT_PALETTE = [
+const DEFAULT_PALETTE: string[] = [
   "#f7f2ef", "#ecd9d4", "#d06458",
   "#efc6a4", "#d8af7e", "#b4874d",
   "#d6d7c8", "#9da77b", "#70906b",
   "#b7ccd0", "#9cb8d4", "#adb3d8"
 ];
 
-const state = {
+const state: AppState = {
   projectName: "Untitled",
   frames: [],
   activeFrameIndex: 0,
@@ -35,46 +144,46 @@ const state = {
   hover: { x: null, y: null }
 };
 
-const canvas = document.getElementById("pixelCanvas");
-const stage = document.getElementById("canvasStage");
-const ctx = canvas.getContext("2d");
+const canvas = document.getElementById("pixelCanvas") as HTMLCanvasElement;
+const stage = document.getElementById("canvasStage")!;
+const ctx = canvas.getContext("2d")!;
 ctx.imageSmoothingEnabled = false;
 
 const hiddenCanvas = document.createElement("canvas");
 hiddenCanvas.width = WIDTH;
 hiddenCanvas.height = HEIGHT;
-const hiddenCtx = hiddenCanvas.getContext("2d");
+const hiddenCtx = hiddenCanvas.getContext("2d")!;
 
-const toolButtons = [...document.querySelectorAll(".toolbtn")];
-const brushButtons = [...document.querySelectorAll(".brushbtn")];
-const sizeButtons = [...document.querySelectorAll(".sizebtn")];
+const toolButtons = [...document.querySelectorAll<HTMLButtonElement>(".toolbtn")];
+const brushButtons = [...document.querySelectorAll<HTMLButtonElement>(".brushbtn")];
+const sizeButtons = [...document.querySelectorAll<HTMLButtonElement>(".sizebtn")];
 
-const newBtn = document.getElementById("newBtn");
-const openBtn = document.getElementById("openBtn");
-const saveBtn = document.getElementById("saveBtn");
-const gridBtn = document.getElementById("gridBtn");
-const clearBtn = document.getElementById("clearBtn");
-const undoBtn = document.getElementById("undoBtn");
-const redoBtn = document.getElementById("redoBtn");
-const exportPngBtn = document.getElementById("exportPngBtn");
-const exportGifBtn = document.getElementById("exportGifBtn");
+const newBtn = document.getElementById("newBtn") as HTMLButtonElement;
+const openBtn = document.getElementById("openBtn") as HTMLButtonElement;
+const saveBtn = document.getElementById("saveBtn") as HTMLButtonElement;
+const gridBtn = document.getElementById("gridBtn") as HTMLButtonElement;
+const clearBtn = document.getElementById("clearBtn") as HTMLButtonElement;
+const undoBtn = document.getElementById("undoBtn") as HTMLButtonElement;
+const redoBtn = document.getElementById("redoBtn") as HTMLButtonElement;
+const exportPngBtn = document.getElementById("exportPngBtn") as HTMLButtonElement;
+const exportGifBtn = document.getElementById("exportGifBtn") as HTMLButtonElement;
 
-const addFrameBtn = document.getElementById("addFrameBtn");
-const dupFrameBtn = document.getElementById("dupFrameBtn");
-const delFrameBtn = document.getElementById("delFrameBtn");
-const prevFrameBtn = document.getElementById("prevFrameBtn");
-const nextFrameBtn = document.getElementById("nextFrameBtn");
-const playBtn = document.getElementById("playBtn");
-const onionBtn = document.getElementById("onionBtn");
-const fpsInput = document.getElementById("fpsInput");
-const frameStrip = document.getElementById("frameStrip");
+const addFrameBtn = document.getElementById("addFrameBtn") as HTMLButtonElement;
+const dupFrameBtn = document.getElementById("dupFrameBtn") as HTMLButtonElement;
+const delFrameBtn = document.getElementById("delFrameBtn") as HTMLButtonElement;
+const prevFrameBtn = document.getElementById("prevFrameBtn") as HTMLButtonElement;
+const nextFrameBtn = document.getElementById("nextFrameBtn") as HTMLButtonElement;
+const playBtn = document.getElementById("playBtn") as HTMLButtonElement;
+const onionBtn = document.getElementById("onionBtn") as HTMLButtonElement;
+const fpsInput = document.getElementById("fpsInput") as HTMLInputElement;
+const frameStrip = document.getElementById("frameStrip")!;
 
-const customColor = document.getElementById("customColor");
-const currentColorBtn = document.getElementById("currentColorBtn");
-const hexLabel = document.getElementById("hexLabel");
-const statusLeft = document.getElementById("statusLeft");
-const statusMid = document.getElementById("statusMid");
-const paletteEl = document.getElementById("palette");
+const customColor = document.getElementById("customColor") as HTMLInputElement;
+const currentColorBtn = document.getElementById("currentColorBtn") as HTMLButtonElement;
+const hexLabel = document.getElementById("hexLabel")!;
+const statusLeft = document.getElementById("statusLeft")!;
+const statusMid = document.getElementById("statusMid")!;
+const paletteEl = document.getElementById("palette")!;
 
 let pixelSize = 16;
 state.frames = [newFrame("frame-1", "Frame 1", state.fps)];
@@ -89,13 +198,13 @@ render();
 window.addEventListener("resize", resizeCanvas);
 
 function bindUi() {
-  newBtn.addEventListener("click", newProject);
+  newBtn.addEventListener("click", () => newProject());
   openBtn.addEventListener("click", openProject);
   saveBtn.addEventListener("click", saveProject);
 
   toolButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.tool = btn.dataset.tool;
+      state.tool = btn.dataset.tool!;
       toolButtons.forEach((item) => item.classList.toggle("is-active", item === btn));
       updateStatus();
     });
@@ -103,7 +212,7 @@ function bindUi() {
 
   brushButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.brushSize = Number(btn.dataset.size);
+      state.brushSize = Number(btn.dataset.size!);
       brushButtons.forEach((item) => item.classList.toggle("is-active", item === btn));
       updateStatus();
     });
@@ -111,8 +220,8 @@ function bindUi() {
 
   sizeButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const w = Number(btn.dataset.w);
-      const h = Number(btn.dataset.h);
+      const w = Number(btn.dataset.w!);
+      const h = Number(btn.dataset.h!);
       sizeButtons.forEach((item) => item.classList.toggle("is-active", item === btn));
       resizeTo(w, h);
     });
@@ -168,7 +277,7 @@ function bindUi() {
     }
   });
 
-  customColor.addEventListener("input", (event) => setColor(event.target.value));
+  customColor.addEventListener("input", (event) => setColor((event.target as HTMLInputElement).value));
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
@@ -209,7 +318,7 @@ function setupPalette() {
   });
 }
 
-function setColor(hex) {
+function setColor(hex: string): void {
   state.colorHex = hex.toUpperCase();
   state.color = hexToRgba(state.colorHex);
   currentColorBtn.style.background = state.colorHex;
@@ -218,7 +327,7 @@ function setColor(hex) {
   updateStatus();
 }
 
-function onPointerDown(event) {
+function onPointerDown(event: PointerEvent): void {
   if (state.isPlaying) {
     return;
   }
@@ -278,7 +387,7 @@ function onPointerDown(event) {
   state.future.length = 0;
 
   if (state.tool === "pen" || state.tool === "erase") {
-    const color = state.tool === "erase" ? [0, 0, 0, 0] : state.color;
+    const color: RGBA = state.tool === "erase" ? [0, 0, 0, 0] : state.color;
     drawBrush(state.pixels, point.x, point.y, color, state.brushSize);
   }
 
@@ -287,7 +396,7 @@ function onPointerDown(event) {
   render();
 }
 
-function onPointerMove(event) {
+function onPointerMove(event: PointerEvent): void {
   const point = getPixelFromEvent(event);
   if (!point) {
     state.hover = { x: null, y: null };
@@ -326,29 +435,29 @@ function onPointerMove(event) {
   }
 
   if (state.tool === "pen" || state.tool === "erase") {
-    const color = state.tool === "erase" ? [0, 0, 0, 0] : state.color;
-    drawLinePixels(state.pixels, state.lastPoint.x, state.lastPoint.y, point.x, point.y, (x, y) => {
+    const color: RGBA = state.tool === "erase" ? [0, 0, 0, 0] : state.color;
+    drawLinePixels(state.pixels, state.lastPoint!.x, state.lastPoint!.y, point.x, point.y, (x, y) => {
       drawBrush(state.pixels, x, y, color, state.brushSize);
     });
     state.lastPoint = point;
   }
 
   if (state.tool === "line" || state.tool === "rect" || state.tool === "circ") {
-    state.pixels = state.snapshot.slice();
+    state.pixels = state.snapshot!.slice();
 
     if (state.tool === "line") {
-      drawLinePixels(state.pixels, state.dragStart.x, state.dragStart.y, point.x, point.y, (x, y) => {
+      drawLinePixels(state.pixels, state.dragStart!.x, state.dragStart!.y, point.x, point.y, (x, y) => {
         drawBrush(state.pixels, x, y, state.color, state.brushSize);
       });
     }
 
     if (state.tool === "rect") {
-      drawRectOutline(state.pixels, state.dragStart.x, state.dragStart.y, point.x, point.y, state.color, state.brushSize);
+      drawRectOutline(state.pixels, state.dragStart!.x, state.dragStart!.y, point.x, point.y, state.color, state.brushSize);
     }
 
     if (state.tool === "circ") {
-      const radius = Math.round(Math.hypot(point.x - state.dragStart.x, point.y - state.dragStart.y));
-      drawCircleOutline(state.pixels, state.dragStart.x, state.dragStart.y, radius, state.color, state.brushSize);
+      const radius = Math.round(Math.hypot(point.x - state.dragStart!.x, point.y - state.dragStart!.y));
+      drawCircleOutline(state.pixels, state.dragStart!.x, state.dragStart!.y, radius, state.color, state.brushSize);
     }
   }
 
@@ -412,7 +521,7 @@ function undo() {
     return;
   }
   state.future.push(state.pixels.slice());
-  state.pixels = state.history.pop();
+  state.pixels = state.history.pop()!;
   persistActiveFrame();
   renderFrameStrip();
   render();
@@ -423,7 +532,7 @@ function redo() {
     return;
   }
   state.history.push(state.pixels.slice());
-  state.pixels = state.future.pop();
+  state.pixels = state.future.pop()!;
   persistActiveFrame();
   renderFrameStrip();
   render();
@@ -498,7 +607,7 @@ function renderFrameStrip() {
   updateStatus();
 }
 
-function loadFrame(index) {
+function loadFrame(index: number): void {
   if (index < 0 || index >= state.frames.length) {
     return;
   }
@@ -586,7 +695,7 @@ function render() {
     }
   }
 
-  const image = new ImageData(state.pixels, WIDTH, HEIGHT);
+  const image = new ImageData(state.pixels as Uint8ClampedArray<ArrayBuffer>, WIDTH, HEIGHT);
   hiddenCtx.putImageData(image, 0, 0);
   ctx.drawImage(hiddenCanvas, 0, 0, canvas.width, canvas.height);
 
@@ -597,7 +706,7 @@ function render() {
   drawSelectionOverlay();
 }
 
-function drawLayer(pixels, alpha) {
+function drawLayer(pixels: Uint8ClampedArray, alpha: number): void {
   for (let y = 0; y < HEIGHT; y += 1) {
     for (let x = 0; x < WIDTH; x += 1) {
       const offset = (y * WIDTH + x) * 4;
@@ -670,8 +779,8 @@ async function exportPng() {
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = WIDTH;
   exportCanvas.height = HEIGHT;
-  const exportCtx = exportCanvas.getContext("2d");
-  exportCtx.putImageData(new ImageData(state.pixels, WIDTH, HEIGHT), 0, 0);
+  const exportCtx = exportCanvas.getContext("2d")!;
+  exportCtx.putImageData(new ImageData(state.pixels as Uint8ClampedArray<ArrayBuffer>, WIDTH, HEIGHT), 0, 0);
 
   const link = document.createElement("a");
   link.download = `spm3000-${Date.now()}.png`;
@@ -694,7 +803,7 @@ async function exportGif() {
   }
 }
 
-function resizeTo(newWidth, newHeight) {
+function resizeTo(newWidth: number, newHeight: number): void {
   if (newWidth === WIDTH && newHeight === HEIGHT) {
     return;
   }
@@ -721,7 +830,7 @@ function updateCanvasInfo() {
   }
 }
 
-async function newProject(width, height) {
+async function newProject(width?: number, height?: number): Promise<void> {
   stopPlayback();
   if (width && height) {
     resizeTo(width, height);
@@ -802,7 +911,7 @@ async function openProject() {
     state.future.length = 0;
 
     sizeButtons.forEach((btn) => {
-      btn.classList.toggle("is-active", Number(btn.dataset.w) === WIDTH && Number(btn.dataset.h) === HEIGHT);
+      btn.classList.toggle("is-active", Number(btn.dataset.w!) === WIDTH && Number(btn.dataset.h!) === HEIGHT);
     });
 
     resizeCanvas();
@@ -814,7 +923,7 @@ async function openProject() {
   }
 }
 
-function getPixelFromEvent(event) {
+function getPixelFromEvent(event: PointerEvent): Point | null {
   const rect = canvas.getBoundingClientRect();
   const x = Math.floor((event.clientX - rect.left) / pixelSize);
   const y = Math.floor((event.clientY - rect.top) / pixelSize);
@@ -826,7 +935,7 @@ function getPixelFromEvent(event) {
   return { x, y };
 }
 
-function drawBrush(buffer, x, y, color, size) {
+function drawBrush(buffer: Uint8ClampedArray, x: number, y: number, color: RGBA, size: number): void {
   const radius = Math.floor(size / 2);
   for (let dy = -radius; dy <= radius; dy += 1) {
     for (let dx = -radius; dx <= radius; dx += 1) {
@@ -835,7 +944,7 @@ function drawBrush(buffer, x, y, color, size) {
   }
 }
 
-function drawLinePixels(buffer, x0, y0, x1, y1, drawPoint) {
+function drawLinePixels(buffer: Uint8ClampedArray, x0: number, y0: number, x1: number, y1: number, drawPoint: (x: number, y: number) => void): void {
   let sx = x0;
   let sy = y0;
 
@@ -862,7 +971,7 @@ function drawLinePixels(buffer, x0, y0, x1, y1, drawPoint) {
   }
 }
 
-function drawRectOutline(buffer, x0, y0, x1, y1, color, size) {
+function drawRectOutline(buffer: Uint8ClampedArray, x0: number, y0: number, x1: number, y1: number, color: RGBA, size: number): void {
   const left = Math.min(x0, x1);
   const right = Math.max(x0, x1);
   const top = Math.min(y0, y1);
@@ -879,7 +988,7 @@ function drawRectOutline(buffer, x0, y0, x1, y1, color, size) {
   }
 }
 
-function drawCircleOutline(buffer, cx, cy, radius, color, size) {
+function drawCircleOutline(buffer: Uint8ClampedArray, cx: number, cy: number, radius: number, color: RGBA, size: number): void {
   if (radius < 0) {
     return;
   }
@@ -900,7 +1009,7 @@ function drawCircleOutline(buffer, cx, cy, radius, color, size) {
   }
 }
 
-function plotCirclePoints(buffer, cx, cy, x, y, color, size) {
+function plotCirclePoints(buffer: Uint8ClampedArray, cx: number, cy: number, x: number, y: number, color: RGBA, size: number): void {
   drawBrush(buffer, cx + x, cy + y, color, size);
   drawBrush(buffer, cx + y, cy + x, color, size);
   drawBrush(buffer, cx - y, cy + x, color, size);
@@ -911,7 +1020,7 @@ function plotCirclePoints(buffer, cx, cy, x, y, color, size) {
   drawBrush(buffer, cx + x, cy - y, color, size);
 }
 
-function floodFill(buffer, startX, startY, fillColor) {
+function floodFill(buffer: Uint8ClampedArray, startX: number, startY: number, fillColor: RGBA): void {
   const target = getPixel(buffer, startX, startY);
   if (sameColor(target, fillColor)) {
     return;
@@ -921,7 +1030,9 @@ function floodFill(buffer, startX, startY, fillColor) {
   const visited = new Uint8Array(WIDTH * HEIGHT);
 
   while (queue.length > 0) {
-    const [x, y] = queue.shift();
+    const pair = queue.shift()!;
+    const x = pair[0];
+    const y = pair[1];
     if (!inBounds(x, y)) {
       continue;
     }
@@ -945,16 +1056,16 @@ function floodFill(buffer, startX, startY, fillColor) {
   }
 }
 
-function sameColor(a, b) {
+function sameColor(a: RGBA, b: RGBA): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 }
 
-function getPixel(buffer, x, y) {
+function getPixel(buffer: Uint8ClampedArray, x: number, y: number): RGBA {
   const offset = index(x, y);
   return [buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3]];
 }
 
-function setPixel(buffer, x, y, color) {
+function setPixel(buffer: Uint8ClampedArray, x: number, y: number, color: RGBA): void {
   if (!inBounds(x, y)) {
     return;
   }
@@ -966,15 +1077,15 @@ function setPixel(buffer, x, y, color) {
   buffer[offset + 3] = color[3];
 }
 
-function index(x, y) {
+function index(x: number, y: number): number {
   return (y * WIDTH + x) * 4;
 }
 
-function inBounds(x, y) {
+function inBounds(x: number, y: number): boolean {
   return x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT;
 }
 
-function hexToRgba(hex) {
+function hexToRgba(hex: string): RGBA {
   const sanitized = hex.replace("#", "");
   const r = Number.parseInt(sanitized.slice(0, 2), 16);
   const g = Number.parseInt(sanitized.slice(2, 4), 16);
@@ -982,15 +1093,15 @@ function hexToRgba(hex) {
   return [r, g, b, 255];
 }
 
-function rgbaToHex(r, g, b) {
+function rgbaToHex(r: number, g: number, b: number): string {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-function toHex(v) {
+function toHex(v: number): string {
   return v.toString(16).padStart(2, "0").toUpperCase();
 }
 
-function normalizeRect(selection) {
+function normalizeRect(selection: Selection): Rect {
   const x = Math.min(selection.x1, selection.x2);
   const y = Math.min(selection.y1, selection.y2);
   const x2 = Math.max(selection.x1, selection.x2);
@@ -998,11 +1109,11 @@ function normalizeRect(selection) {
   return { x, y, w: x2 - x + 1, h: y2 - y + 1 };
 }
 
-function pointInRect(point, rect) {
+function pointInRect(point: Point, rect: Rect): boolean {
   return point.x >= rect.x && point.x < rect.x + rect.w && point.y >= rect.y && point.y < rect.y + rect.h;
 }
 
-function moveSelectionPixels(sourcePixels, rect, dx, dy) {
+function moveSelectionPixels(sourcePixels: Uint8ClampedArray, rect: Rect, dx: number, dy: number): Uint8ClampedArray {
   const out = sourcePixels.slice();
 
   for (let y = 0; y < rect.h; y += 1) {
@@ -1065,7 +1176,7 @@ function buildProjectPayload() {
   };
 }
 
-function bytesToBase64(uint8Array) {
+function bytesToBase64(uint8Array: Uint8ClampedArray): string {
   let binary = "";
   const chunk = 0x8000;
   for (let i = 0; i < uint8Array.length; i += chunk) {
@@ -1075,7 +1186,7 @@ function bytesToBase64(uint8Array) {
   return btoa(binary);
 }
 
-function decodeBase64ToBytes(input) {
+function decodeBase64ToBytes(input: string): Uint8ClampedArray {
   const binary = atob(input);
   const bytes = new Uint8ClampedArray(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
@@ -1084,7 +1195,7 @@ function decodeBase64ToBytes(input) {
   return bytes;
 }
 
-function newFrame(id, label, fps = 12) {
+function newFrame(id: string, label: string, fps: number = 12): Frame {
   return {
     id,
     label,
@@ -1093,13 +1204,13 @@ function newFrame(id, label, fps = 12) {
   };
 }
 
-function renderThumb(pixels, thumbCanvas) {
-  const tctx = thumbCanvas.getContext("2d");
+function renderThumb(pixels: Uint8ClampedArray, thumbCanvas: HTMLCanvasElement): void {
+  const tctx = thumbCanvas.getContext("2d")!;
   tctx.imageSmoothingEnabled = false;
   const temp = document.createElement("canvas");
   temp.width = WIDTH;
   temp.height = HEIGHT;
-  temp.getContext("2d").putImageData(new ImageData(pixels, WIDTH, HEIGHT), 0, 0);
+  temp.getContext("2d")!.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, WIDTH, HEIGHT), 0, 0);
   tctx.clearRect(0, 0, thumbCanvas.width, thumbCanvas.height);
   tctx.drawImage(temp, 0, 0, thumbCanvas.width, thumbCanvas.height);
 }
@@ -1186,25 +1297,25 @@ window.spm3000 = {
   },
 
   duplicateFrame(index) {
-    if (index === undefined) index = state.activeFrameIndex;
+    const idx = index ?? state.activeFrameIndex;
     persistActiveFrame();
-    const current = state.frames[index];
+    const current = state.frames[idx];
     const dup = {
       id: `frame-${Date.now()}`,
       label: `${current.label} copy`,
       duration: current.duration,
       pixels: current.pixels.slice()
     };
-    state.frames.splice(index + 1, 0, dup);
-    loadFrame(index + 1);
-    return index + 1;
+    state.frames.splice(idx + 1, 0, dup);
+    loadFrame(idx + 1);
+    return idx + 1;
   },
 
   deleteFrame(index) {
-    if (index === undefined) index = state.activeFrameIndex;
+    const idx = index ?? state.activeFrameIndex;
     if (state.frames.length <= 1) return;
-    state.frames.splice(index, 1);
-    const target = Math.max(0, index - 1);
+    state.frames.splice(idx, 1);
+    const target = Math.max(0, idx - 1);
     loadFrame(target);
   },
 
@@ -1278,9 +1389,9 @@ window.spm3000 = {
     for (let y = 0; y < HEIGHT && y < grid.length; y++) {
       for (let x = 0; x < WIDTH && x < grid[y].length; x++) {
         if (grid[y][x] === null) {
-          erasePixel(x, y);
+          this.erasePixel(x, y);
         } else {
-          drawPixel(x, y, grid[y][x]);
+          this.drawPixel(x, y, grid[y][x]!);
         }
       }
     }
@@ -1302,3 +1413,74 @@ window.spm3000 = {
     return rgbaToHex(r, g, b);
   }
 };
+
+// ── Agent Event Bridge: receive commands from Go HTTP server ──
+Events.On("agent:command", (event) => {
+  const { id, command, args } = event.data as AgentCommand;
+  try {
+    const params = Array.isArray(args) ? args : args ? JSON.parse(args as string) : [];
+    const api = window.spm3000;
+
+    const fn = (api as unknown as Record<string, unknown>)[command];
+    if (typeof fn !== "function") {
+      Call.ByName("main.SPMService.AgentResponse", id, false, "", `unknown command: ${command}`);
+      return;
+    }
+
+    const result = (fn as (...a: unknown[]) => unknown)(...params);
+
+    // For async results (Promise), wait and respond
+    if (result instanceof Promise) {
+      result
+        .then(() => {
+          Call.ByName("main.SPMService.AgentResponse", id, true, `ok: ${command}`, "");
+        })
+        .catch((err) => {
+          Call.ByName("main.SPMService.AgentResponse", id, false, "", String(err));
+        });
+      return;
+    }
+
+    // Sync result
+    const resultStr = result !== undefined ? JSON.stringify(result) : `ok: ${command}`;
+    Call.ByName("main.SPMService.AgentResponse", id, true, resultStr, "");
+  } catch (err) {
+    Call.ByName("main.SPMService.AgentResponse", id, false, "", String(err instanceof Error ? err.message : err));
+  }
+});
+
+Events.On("agent:screenshot-request", (event) => {
+  const { id } = event.data as AgentCommand;
+  try {
+    // Render a clean PNG of the current canvas (no grid, no selection)
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = WIDTH;
+    exportCanvas.height = HEIGHT;
+    const exportCtx = exportCanvas.getContext("2d")!;
+    exportCtx.imageSmoothingEnabled = false;
+    exportCtx.putImageData(new ImageData(state.pixels as Uint8ClampedArray<ArrayBuffer>, WIDTH, HEIGHT), 0, 0);
+
+    const dataUrl = exportCanvas.toDataURL("image/png");
+    const base64 = dataUrl.split(",")[1]!;
+
+    Call.ByName("main.SPMService.AgentResponse", id, true, base64, String(state.frames.length));
+  } catch (err) {
+    Call.ByName("main.SPMService.AgentResponse", id, false, "", String(err instanceof Error ? err.message : err));
+  }
+});
+
+Events.On("agent:status-request", (event) => {
+  const { id } = event.data as AgentCommand;
+  const status = {
+    width: WIDTH,
+    height: HEIGHT,
+    frameCount: state.frames.length,
+    currentFrame: state.activeFrameIndex,
+    fps: state.fps,
+    tool: state.tool,
+    color: state.colorHex,
+    projectName: state.projectName,
+    isPlaying: state.isPlaying,
+  };
+  Call.ByName("main.SPMService.AgentResponse", id, true, JSON.stringify(status), "");
+});
