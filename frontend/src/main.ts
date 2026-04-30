@@ -248,6 +248,17 @@ function bindUi() {
   exportGifBtn.addEventListener("click", exportGif);
   importSvgBtn.addEventListener("click", importImage);
 
+  document.getElementById("open3dBtn")?.addEventListener("click", async () => {
+    persistActiveFrame();
+    const mod = await import("./3d/mount");
+    mod.mountMedalStudio({
+      pixels: state.pixels,
+      width: WIDTH,
+      height: HEIGHT,
+      palette: DEFAULT_PALETTE,
+    });
+  });
+
   addFrameBtn.addEventListener("click", addFrame);
   dupFrameBtn.addEventListener("click", duplicateFrame);
   delFrameBtn.addEventListener("click", deleteFrame);

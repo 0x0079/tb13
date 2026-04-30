@@ -487,3 +487,321 @@ button {
     padding: 0 8px;
   }
 }
+
+/* ----- 3D Medal Studio modal ----- */
+
+.topbtn-accent {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.topbtn-accent:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+}
+
+.medal-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(13, 15, 20, 0.94);
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  color: var(--text);
+  font-family: inherit;
+}
+.medal-modal-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.medal-title {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+.medal-meta {
+  flex: 1;
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+}
+.medal-close {
+  width: 32px;
+  height: 28px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 18px;
+  border-radius: 4px;
+}
+.medal-close:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.medal-body {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  min-height: 0;
+}
+.medal-canvas {
+  position: relative;
+  background: var(--bg-2);
+  min-height: 0;
+}
+.medal-canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.medal-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 4px 8px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.medal-side {
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.medal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.medal-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.medal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.medal-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  width: 64px;
+  flex-shrink: 0;
+}
+.medal-value {
+  font-size: 11px;
+  color: var(--text);
+  width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.medal-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.medal-row select,
+.medal-row input[type="text"] {
+  flex: 1;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+}
+.medal-row input[type="color"] {
+  width: 36px;
+  height: 24px;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.medal-checkbox {
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.medal-pills {
+  display: flex;
+  gap: 4px;
+}
+.medal-pill {
+  flex: 1;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 4px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 4px;
+  font-family: inherit;
+}
+.medal-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layer-row {
+  border: 1px solid var(--line);
+  background: var(--bg-1);
+  border-radius: 6px;
+  padding: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layer-row.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.layer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.layer-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+.layer-hex {
+  font-family: ui-monospace, "SFMono-Regular", monospace;
+  font-size: 11px;
+  flex: 1;
+}
+.layer-pixels {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.layer-toggle {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  padding: 2px 8px;
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.layer-toggle.is-on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.layer-row-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.layer-row-line input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.layer-row-line select {
+  flex: 1;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 3px 4px;
+  font-size: 11px;
+  border-radius: 3px;
+  font-family: inherit;
+}
+.layer-row-line input[type="color"] {
+  width: 30px;
+  height: 22px;
+  border: 1px solid var(--line);
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.medal-mini {
+  background: var(--bg-2);
+  color: var(--text-dim);
+  border: 1px solid var(--line);
+  padding: 2px 6px;
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.medal-mini:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.multi-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.medal-export-row {
+  display: flex;
+  gap: 8px;
+}
+.medal-cta {
+  flex: 1;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.medal-cta:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.medal-cta:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.medal-status {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.medal-empty {
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 16px 0;
+}
+

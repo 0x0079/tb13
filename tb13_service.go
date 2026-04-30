@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"changeme/backend/import"
 	"changeme/backend/export"
+	"changeme/backend/import"
 	"changeme/backend/models"
 	"changeme/backend/palette"
 	"changeme/backend/project"
@@ -259,6 +259,29 @@ func (s *TB13Service) WriteTextFile(path string, content string) error {
 		return fmt.Errorf("write text file: %w", err)
 	}
 	return nil
+}
+
+// SaveBinaryFileDialog prompts the user for a save location, then writes the
+// supplied bytes there. Used by the 3D Medal Studio to save GLB/STL exports.
+// Returns the chosen path on success, empty string if the user cancelled.
+func (s *TB13Service) SaveBinaryFileDialog(defaultName string, data []byte) (string, error) {
+	if s.app == nil {
+		return "", errors.New("app not ready")
+	}
+	path, err := s.app.Dialog.SaveFile().
+		SetMessage("Save File").
+		SetFilename(defaultName).
+		PromptForSingleSelection()
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		return "", nil
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return "", fmt.Errorf("write binary file: %w", err)
+	}
+	return path, nil
 }
 
 func defaultProjectName(name string) string {
